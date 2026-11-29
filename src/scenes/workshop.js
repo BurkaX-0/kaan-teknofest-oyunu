@@ -1,6 +1,6 @@
 // İzometrik atölye: yürüme, istasyonlar, karakterler, hafta döngüsü
 import { h, layer, panel, dialog, toast, fmt, hasLayer, removeLayer } from '../ui/ui.js';
-import { timing, mehmetDance, ufukAlarm, yusufReels } from '../ui/mini.js';
+import { timing, mehmetDance, ufukAlarm, yusufReels, holdGame, angleGame, balanceGame, sequenceGame, wiresGame } from '../ui/mini.js';
 import { populate, APPROACH } from './cast.js';
 import { PEOPLE, TEAMS } from '../data/characters.js';
 import { CHAPTERS, TURKHAN_POSTCARDS, ENDINGS } from '../data/story.js';
@@ -104,7 +104,7 @@ function hud() {
 function objectives() {
   const ch = chapter(), f = S.flags, L = [];
   if (S.chapter === 0) {
-    L.push({ t: 'Burka ile tanış', sub: 'aerodinamik köşesi', done: !!f.metBurka, ids: ['aero'] });
+    L.push({ t: 'Burka ile tanış', sub: 'aerodinamik köşesi', done: !!f.metBurka, ids: ['aero', 'burka'] });
     L.push({ t: '3D yazıcıda yedek parça bas', done: !!f.printed, ids: ['yazici'] });
     L.push({ t: 'Montajda gövdeyi bir seviye yükselt', done: S.drone.frame > 1, ids: ['montaj'] });
     L.push({ t: 'Kampüse çık, SKS binasını gör', sub: 'sol kapı', done: !!f.sawSks, ids: ['cikis', 'sks'] });
@@ -115,9 +115,9 @@ function objectives() {
   L.push(ready ? { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: 'atölyedeki uçuş alanı kapısı', ids: ['ucus', 'atolye'], hot: true } : { t: `${missionLabel(ch.mission)}`, sub: `${ch.weeks - S.week + 1} hafta sonra`, ids: [] });
   const costs = Object.keys(UPG).filter(k => S.drone[k] < 6).map(k => upgCost(k, S.drone[k])), minCost = costs.length ? Math.min(...costs) : 1e9;
   if (S.ap === 0) L.push({ t: 'Mesai bitti', sub: 'Haftayı bitir düğmesine bas', ids: [], hot: true });
-  if (S.morale < 35) L.push({ t: 'Moral düşük', sub: 'çay demle, Mehmet\'e dans ettir, Yiğit\'le konuş', ids: ['cay'] });
-  if (S.parts < 1) L.push({ t: 'Yedek parça yok', sub: '3D yazıcı, kampüste Bahakan\'ın arabası ya da hurdalık', ids: ['yazici', 'cikis', 'araba', 'hurdalik'] });
-  if (S.budget < minCost) L.push({ t: 'Para lazım', sub: 'Görkem ile sponsor, Ela ile vlog, SKS binasında dilekçe', ids: ['baskan', 'ela', 'cikis', 'sks', 'memur'] });
+  if (S.morale < 35) L.push({ t: 'Moral düşük', sub: 'çay, kanepe, Mehmet\'in dansı, Yiğit\'in konuşması', ids: ['cay', 'kanepe', 'mehmet'] });
+  if (S.parts < 1) L.push({ t: 'Yedek parça yok', sub: '3D yazıcı, lazer CNC, Bahakan\'ın arabası ya da hurdalık', ids: ['yazici', 'cnc', 'cikis', 'araba', 'hurdalik'] });
+  if (S.budget < minCost) L.push({ t: 'Para lazım', sub: 'Görkem ile sponsor, Ela ile vlog, SKS binasında dilekçe', ids: ['baskan', 'ela', 'cikis', 'sks', 'memur', 'gorkem'] });
   if (S.budget >= minCost && S.parts >= 1 && S.ap > 0) L.push({ t: 'Aracı geliştir', sub: 'gövde, otopilot, aerodinamik ya da batarya', ids: ['montaj', 'yazilim', 'aero', 'ada'] });
   return L;
 }
@@ -339,7 +339,8 @@ async function doUpgrade(k) {
   if (S.morale < 8) return toast('Ekipte kimsenin hali yok. Önce moral topla.', 'bad');
   if (!spend(1)) return;
   busy = true;
-  const q = await timing(G, UPG[k].mini);
+  const q = await ({ frame: () => timing(G, UPG.frame.mini), soft: () => holdGame(G, { title: 'PID ayarı', sub: 'Basılı tut: motor gücü artar. Salınımı yeşil bantta tut.' }), aero: () => S.flags.tunnelTested ? Promise.resolve(3) : angleGame(G), battery: () => balanceGame(G) })[k]();
+  if (k === 'aero' && S.flags.tunnelTested) { S.flags.tunnelTested = false; toast('Rüzgâr tüneli verisi sayesinde kanat ilk denemede tuttu.', 'ok'); }
   const chance = [.4, .68, .88, 1][q] * (S.morale < 30 ? .85 : 1);
   if (Math.random() < chance) {
     S.drone[k]++; apply({ budget: -cost, parts: -need, morale: -6, xp: 10 + q * 3 }); G.audio.ok();
@@ -360,6 +361,16 @@ function station(id) {
     ada: () => panel({ tape: 'Parça masası', title: 'Batarya ve parçalar', sub: `Depoda <b>${S.parts}</b> yedek parça var.`, actions: [upgradeAction('battery'), ...(S.coat.length >= 3 ? [{ label: 'Ufuk\'un montunu silkele', sub: 'Bir şeyler şıngırdıyor...', onClick: () => shakeCoat() }] : []), { label: 'Kapat', cls: 'ghost' }] }),
     yazici: () => panel({ tape: '3D yazıcı', title: 'Parça bas', sub: '8 saatlik baskı. Sabah tabla ya parça dolu olur ya spagetti.', actions: [{ label: 'Parça bas', sub: `${fmt(80)} filament · 1 mesai`, onClick: () => printPart() }, { label: 'Kapat', cls: 'ghost' }] }),
     baskan: () => talk(W.get('gorkem')),
+    cnc: () => panel({ tape: 'Lazer CNC', title: 'Kaburga kes', sub: 'KORAL\'ın kaburgaları burada kesildi. Komutları doğru girersen kontrplaktan 2 parça çıkar.', actions: [
+      { label: 'Parça kes', sub: `${fmt(120)} malzeme · 1 mesai · hafıza oyunu`, onClick: () => cncCut() }, { label: 'Kapat', cls: 'ghost' }] }),
+    tunel: () => panel({ tape: 'Rüzgâr tüneli', title: 'Kanadı test et', sub: 'Duman çizgileri kanadın üstünde ayrılmaya başlıyorsa açı fazla. Doğru açıyı bulursan bir sonraki aerodinamik geliştirme garanti tutar.', actions: [
+      locked('aero') ? { label: 'Henüz kilitli', sub: lockMsg('aero'), cls: 'ghost' } : { label: 'Test başlat', sub: '1 mesai · +XP', onClick: () => tunnelTest() }, { label: 'Kapat', cls: 'ghost' }] }),
+    kompozit: () => panel({ tape: 'Kompozit masası', title: 'Karbon serme', sub: 'Karbon kumaş, reçine ve vakum torbası. Vakumu sabit tutarsan gövde bir sonraki uçuşta daha dayanıklı olur.', actions: [
+      { label: 'Vakumla', sub: `${fmt(90)} reçine · 1 mesai · +gövde dayanıklılığı (1 uçuş)`, onClick: () => composite() }, { label: 'Kapat', cls: 'ghost' }] }),
+    kanepe: () => { if (S.flags.restWk === S.chapter + ':' + S.week) return toast('Bu hafta yeterince uzandın. Kanepe de yoruldu.', ''); S.flags.restWk = S.chapter + ':' + S.week; toast('Kanepede 20 dakikalık şekerleme: ' + apply({ morale: 12 }), 'ok'); G.audio.ok(); },
+    tabela: () => dialog([{ who: 'Üniversite tabelası', text: 'ADANA ALPARSLAN TÜRKEŞ BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ<br><span style="color:#6d6656">Sarıçam yerleşkesi. Tabelanın arkasında biri tebeşirle küçük bir drone çizmiş.</span>' }], G),
+    yon: () => dialog([{ who: 'Yön tabelası', text: '⬅ Havacılık ve Uzay Bilimleri Fakültesi<br>➡ Bilgisayar ve Bilişim Fakültesi<br>⬅ Mimarlık ve Tasarım Fakültesi<br>➡ Kütüphane<br><span style="color:#6d6656">Altında elle eklenmiş bir ok: "KAAN atölyesi ➜ çay burada"</span>' }], G),
+    ring: () => dialog([{ who: 'Ring durağı', text: 'Ring 7 dakikada bir geliyormuş. Yazıda öyle diyor. Son 20 dakikadır kimse görmedi.' }, say('mehmet', 'Ring gelene kadar bir dans yapabilirim aslında.')], G),
     araba: () => locked('sanayi') ? toast('Bahakan: "Araba muayeneden çıkınca. ' + lockMsg('sanayi') + '"', 'warn') : W.get('bahakan') ? talk(W.get('bahakan')) : toast('Bahakan arabanın yanında değil.', ''),
     kantin: () => panel({ tape: 'Kantin', title: 'Hüseyin Abi\'nin tezgâhı', sub: 'Tost makinesi 2009\'dan beri kapanmadı.', actions: [
       { label: 'Ekibe tost ısmarla', sub: `${fmt(90)} · +12 moral · haftada 1`, onClick: () => { if (S.flags.tostWk === S.chapter + ':' + S.week) return toast('Hüseyin Abi: "Bu hafta yeterince tost yediniz."', ''); if (S.budget < 90) return toast('Tost parası yok.', 'bad'); S.flags.tostWk = S.chapter + ':' + S.week; toast('Kaşarlı tostlar atölyeye gitti: ' + apply({ budget: -90, morale: 12 }), 'ok'); G.audio.coin(); } },
@@ -381,6 +392,29 @@ function station(id) {
 
 function hangarMini() {
   return h('button', { class: 'btn ghost', onclick: () => { removeLayer('panel'); status(); } }, '🛸 Aracı hangarda gör', h('small', {}, 'Tüm geliştirmeler ve seviyeler'));
+}
+async function cncCut() {
+  if (S.budget < 120) return toast('Kontrplak parası yok.', 'bad');
+  if (!spend(1)) return; busy = true;
+  const q = await sequenceGame(G);
+  const got = q >= 3 ? 2 : q >= 1 ? 1 : 0;
+  toast(got ? `Lazer kesti: ` + apply({ budget: -120, parts: got, xp: 6 + q * 2 }) : 'Komut karıştı, kontrplak yandı. ' + apply({ budget: -120 }), got ? 'ok' : 'bad');
+  busy = false; await afterAction();
+}
+async function tunnelTest() {
+  if (!spend(1)) return; busy = true;
+  const q = await angleGame(G, { title: 'Rüzgâr tüneli', sub: 'Açıyı değiştir, CL/CD\'yi izle. En verimli açıda sabitle.' });
+  if (q >= 2) { S.flags.tunnelTested = true; toast('Doğru açı bulundu! Sonraki aerodinamik geliştirme garanti. ' + apply({ xp: 15 + q * 5 }), 'ok'); }
+  else toast('Duman çizgileri kanadı terk etti. ' + apply({ xp: 6 }), '');
+  busy = false; await afterAction();
+}
+async function composite() {
+  if (S.budget < 90) return toast('Reçine parası yok.', 'bad');
+  if (!spend(1)) return; busy = true;
+  const q = await holdGame(G, { title: 'Vakum torbası', sub: 'Basılı tut: pompa çalışır. Basıncı yeşil bantta tut, kabarcık kalmasın.', label: 'POMPALA' });
+  if (q >= 2) { S.flags.composite = 20 + q * 5; toast(`Karbon kusursuz kürlendi: bir sonraki uçuşta +${S.flags.composite} gövde. ` + apply({ budget: -90, xp: 8 }), 'ok'); }
+  else toast('Kabarcık kaldı, parça çöpe. ' + apply({ budget: -90, morale: -4 }), 'bad');
+  busy = false; await afterAction();
 }
 async function printPart() {
   if (S.budget < 80) return toast('Filament parası yok.', 'bad');
@@ -425,7 +459,7 @@ function door(id) {
   if (id === 'ucus') {
     const ready = S.chapter === 0 ? S.flags.intro0 : S.week > ch.weeks;
     const acts = [];
-    if (S.chapter < CHAPTERS.length && ready) acts.push({ label: 'Bölüm görevine çık', sub: missionLabel(ch.mission), cls: 'red', onClick: () => G.go('flight', { mission: ch.mission }) });
+    if (S.chapter < CHAPTERS.length && ready) acts.push({ label: 'Bölüm görevine çık', sub: missionLabel(ch.mission) + ' · önce uçuş öncesi kontrol', cls: 'red', onClick: async () => { const q = await wiresGame(G); toast(['Kablolar karıştı, bir motor ters dönüyor! Batarya %15 eksik başlayacak.', 'Yarım yamalak kontrol. Batarya %5 eksik.', 'Kontrol tamam.', 'Kusursuz kontrol! Batarya %8 fazladan verimli.'][q], q >= 2 ? 'ok' : 'warn'); G.go('flight', { mission: ch.mission, preflight: q }); } });
     acts.push({ label: 'Antrenman uçuşu', sub: '1 mesai · XP ve tecrübe kazanırsın', onClick: () => { if (spend(1)) G.go('flight', { mission: 'practice' }); } });
     if (S.chapter < CHAPTERS.length && !ready) acts.push({ label: 'Görev henüz açılmadı', sub: `${ch.weeks}. haftanın sonunda açılır. Şu an ${S.week}. hafta.`, cls: 'ghost' });
     acts.push({ label: 'Kapat', cls: 'ghost' });

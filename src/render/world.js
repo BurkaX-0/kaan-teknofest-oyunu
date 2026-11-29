@@ -139,10 +139,13 @@ export class World {
     ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
   drawNames(ctx) {
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'center'; const pl = this.get('player');
     for (const a of this.actors) {
       if (a.id === 'player' || !a.name) continue;
       const [wx, wy] = this.tileToWorld(a.x, a.y), near = this.nearActor === a.id;
+      const dist = pl ? Math.hypot(a.x - pl.x, a.y - pl.y) : 0, goal = this.goals?.has(a.id);
+      if (goal && !near) this.drawBang(ctx, wx, wy - 96 * (a.look?.scale || 1) - (a.bubble ? 26 : 0), '!');
+      if (dist > 2.4 && !near) continue;
       const label = a.kind === 'cat' ? 'Kedi' : a.name.split(' ')[0];
       ctx.font = `${near ? 700 : 600} ${near ? 11 : 9.5}px Barlow, sans-serif`;
       const w = ctx.measureText(label).width + 10, y = wy + 9;
@@ -153,13 +156,22 @@ export class World {
     }
     ctx.textAlign = 'start';
   }
+  drawBang(ctx, x, y, t) {
+    const bob = Math.sin(this.time * 4) * 2.5, yy = y + bob;
+    ctx.fillStyle = 'rgba(224,178,28,.25)'; ctx.beginPath(); ctx.arc(x, yy - 9, 13 + Math.sin(this.time * 4) * 2, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e0b21c'; ctx.beginPath(); ctx.arc(x, yy - 9, 9, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 4, yy - 2); ctx.lineTo(x, yy + 4); ctx.lineTo(x + 4, yy - 2); ctx.fill();
+    ctx.fillStyle = '#16140f'; ctx.font = '800 13px "Barlow Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, yy - 8.5); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'start';
+  }
   drawMarkers(ctx) {
-    const small = this.g.vw < 700;
+    const pl = this.get('player');
     for (const m of this.room.markers) {
       const [wx, wy] = this.tileToWorld(...m.at), goal = this.goals?.has(m.id), near = this.near === m.id;
+      const dist = pl ? Math.hypot(m.at[0] - pl.x, m.at[1] - pl.y) : 0;
+      if (!near && dist > 2.6) { if (goal) this.drawBang(ctx, wx, wy, '!'); continue; }
       const bob = goal ? Math.sin(this.time * 4) * 2.5 : 0, y = wy + bob;
       ctx.font = '600 11px Barlow, sans-serif';
-      const label = (small && !near && !goal) ? '' : m.label;
+      const label = m.label;
       const w = 22 + (label ? ctx.measureText(label).width + 6 : 0), hgt = 20;
       ctx.fillStyle = near ? 'rgba(243,239,230,.98)' : goal ? 'rgba(224,178,28,.95)' : 'rgba(24,22,18,.78)';
       ctx.beginPath(); ctx.roundRect(wx - w / 2, y - hgt, w, hgt, 10); ctx.fill();

@@ -15,7 +15,7 @@ const SPACING = 46, F = 1.15; // nesneler arası mesafe, odak katsayısı
 
 let G, S, M, st, ctrl, raf;
 
-export function enter(game, { mission = 'practice' }) {
+export function enter(game, { mission = 'practice', preflight = 2 }) {
   G = game; S = game.state; M = { ...MISSIONS[mission], id: mission };
   const d = S.drone, T = S.team, rnd = makeRng(Math.floor(Math.random() * 1e6));
   const season = S.flags.season || 0;
@@ -28,11 +28,12 @@ export function enter(game, { mission = 'practice' }) {
   const objs = seq.map((k, i) => ({ k, z: 60 + i * SPACING, x: (rnd() - .5) * (k === 'gate' ? 14 : 18), y: k === 'gate' ? (M.boat ? .6 : 2.6 + rnd() * 3.2) : 0,
     w: k === 'gate' ? 7 * tight : 3.2 * (T === 'KORAL' ? 1.35 : 1), h: 5 * tight, done: false, hit: null }));
   const scenery = []; for (let i = 0; i < 140; i++) scenery.push({ z: i * 9 + rnd() * 6, x: (rnd() < .5 ? -1 : 1) * (16 + rnd() * 40), k: rnd() < .7 ? 'tree' : 'pole', s: .8 + rnd() * .7 });
+  const pfBonus = preflight === 3 ? .92 : 1;
   st = {
     t: 0, x: 0, y: 2.5, z: 0, vx: 0, vy: 0, roll: 0, pitch: 0,
     speed: 11 + d.frame * 1.1 + (T === 'BARKAN' ? 2.2 : 0),
-    battery: 100, drain: (2.9 - d.aero * .2 - d.battery * .18 - (T === 'BARLAS' ? .45 : 0)) * (M.weather === 'heat' ? 1.15 : 1),
-    hp: 60 + d.frame * 10, ctrlK: .55 + d.soft * .09, windK: M.wind * (1.25 - d.aero * .1) * (T === 'BARLAS' ? .7 : 1),
+    battery: [85, 95, 100, 100][preflight] ?? 100, drain: (2.9 - d.aero * .2 - d.battery * .18 - (T === 'BARLAS' ? .45 : 0)) * (M.weather === 'heat' ? 1.15 : 1) * pfBonus,
+    hp: 60 + d.frame * 10 + (S.flags.composite || 0), ctrlK: .55 + d.soft * .09, windK: M.wind * (1.25 - d.aero * .1) * (T === 'BARLAS' ? .7 : 1),
     gust: 0, gustT: 2, objs, scenery, end: objs.at(-1).z + 40, rnd,
     gates: 0, scans: 0, drops: [], hits: 0, msg: null, msgT: 0, done: false, crashed: false, started: false, countdown: 3, rain: []
   };
@@ -140,7 +141,7 @@ function score() {
 
 function finish(reason) {
   if (st.done) return; st.done = true; G.audio.setMode('atolye');
-  const sc = score(); S.stats.flights++; if (st.crashed) S.stats.crashes++;
+  const sc = score(); S.stats.flights++; S.flags.composite = 0; if (st.crashed) S.stats.crashes++;
   removeLayer('pad');
   const rows = [['Kapılar', `${st.gates}/${M.gates}`], ...(M.targets ? [['Tarama', `${st.scans}/${M.targets}`]] : []), ...(M.drops ? [['Kargo isabeti', `%${Math.round(st.drops.reduce((a, b) => a + b, 0) / M.drops * 100)}`]] : []), ['Kalan batarya', `%${Math.max(0, Math.round(st.battery))}`], ['Çarpma', st.hits]];
   const body = h('div', { html: rows.map(([a, b]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #e2dacb"><span>${a}</span><b>${b}</b></div>`).join('') + `<div style="display:flex;justify-content:space-between;padding:10px 0;font:800 26px Barlow Condensed"><span>UÇUŞ PUANI</span><span>${sc}</span></div>` });

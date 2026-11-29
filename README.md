@@ -29,6 +29,10 @@ Kulübe yeni katılmış bir üyesin. **KORAL**, **BARLAS** ya da **BARKAN** tak
 - Para ve parça bulmak için **SKS'ye dilekçe** verir, **Bahakan'ın arabasıyla** sanayiye gider, gece **hurdalığa** sızar, **Ela ile vlog** çekersin.
 - Her hafta 4 mesain var. Kararların ekibin moralini ve aracın performansını değiştirir.
 - Bölüm sonlarında **sahte-3D uçuş görevlerine** çıkarsın: kapılardan geç, hedefleri tara, kargoyu bırak.
+- **Üç mekân:** KAAN atölyesi, ATÜ kampüsü (Sarıçam yerleşkesinden esinlenildi) ve SKS Daire Başkanlığı.
+- **Hangar:** Her geliştirme drone'un üstünde görünür; kollar, anten, VTOL kanatları, batarya paketleri...
+- **Mini oyunlar:** lehim, PID ayarı, kanat analizi (CL/CD), hücre dengeleme, lazer CNC hafıza oyunu, vakum torbası, uçuş öncesi kablo kontrolü, SKS denetimi, Ufuk alarmı.
+- Bölüm bölüm açılan özellikler ve 19 başarım.
 - **ODTÜ VTOL** ve **TEKNOFEST**'te jüri karşısına çıkarsın. Birinci de olabilirsin, sonuncu da.
 
 ### Hikâye

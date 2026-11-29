@@ -51,7 +51,7 @@ const BEATS = {
   },
   'enter:kampus': async ({ G, S, say }) => {
     if (S.flags.sawKampus) return; S.flags.sawKampus = true;
-    await dialog([{ text: `${H('Kampüs avlusu')}<br>Mühendislik fakültesinin tuğla duvarı, kantinden gelen tost kokusu ve tel örgünün arkasında yasak bir hurdalık. Bahakan arabasının kaputuna yaslanmış.` }], G);
+    await dialog([{ text: `${H('ATÜ · Sarıçam yerleşkesi')}<br>Palmiyeler, çatısında güneş panelleri olan mühendislik binası, kantinden gelen tost kokusu ve tel örgünün arkasında yasak bir hurdalık. Bahakan arabasının kaputuna yaslanmış.` }], G);
   },
   '1:3': async ({ G, S, apply, say }) => {
     const r = await dialog([

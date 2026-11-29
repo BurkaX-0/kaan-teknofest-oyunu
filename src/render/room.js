@@ -3,7 +3,7 @@ import { Painter, bakeSprite, shade } from './iso.js';
 import { drawDroneModel } from './drone.js';
 import { TEAMS } from '../data/characters.js';
 
-export const ROOM = { W: 9, D: 8, H: 170 };
+export const ROOM = { W: 12, D: 10, H: 170 };
 export const PAL = {
   floorA: '#a39d93', floorB: '#9b958b', back: '#ddd6c7', left: '#c8c0af', ply: '#c99c66',
   metal: '#5f666c', red: '#c8231f', sky: '#b9d6e8', card: '#b98c58', dark: '#2c2f33'
@@ -27,8 +27,11 @@ export function drawStatic(P, assets) {
   // yağ lekesi + bant
   x.fillStyle = 'rgba(30,25,20,.18)'; const o = I(2.2, 2.4); x.beginPath(); x.ellipse(o[0], o[1], 16, 6, .2, 0, 7); x.fill();
   for (let k = 0; k < 6; k++) {
-    P.poly([I(6.9 + k * .2, 1.05), I(7.0 + k * .2, 1.05), I(7.0 + k * .2, 1.2), I(6.9 + k * .2, 1.2)], k % 2 ? '#222' : '#e0b21c', false, false);
+    P.poly([I(9.9 + k * .2, 1.05), I(10.0 + k * .2, 1.05), I(10.0 + k * .2, 1.2), I(9.9 + k * .2, 1.2)], k % 2 ? '#222' : '#e0b21c', false, false);
   }
+  // dinlenme köşesi halısı
+  P.poly([I(5, 8.2), I(8.4, 8.2), I(8.4, 9.9), I(5, 9.9)], '#7a3b2e', true);
+  P.poly([I(5.15, 8.35), I(8.25, 8.35), I(8.25, 9.75), I(5.15, 9.75)], 'rgba(224,178,28,.18)', false, false);
   // pencere (sol duvar)
   P.poly([I(0, 1.3, 140), I(0, 3.0, 140), I(0, 3.0, 72), I(0, 1.3, 72)], PAL.sky);
   P.poly([I(0, 1.3, 140), I(0, 3.0, 140), I(0, 3.0, 118), I(0, 1.3, 118)], 'rgba(255,255,255,.18)', false, false);
@@ -62,10 +65,10 @@ export function drawStatic(P, assets) {
   // kupa
   P.box(6.55, .08, 138, .16, .16, 14, '#d4a017');
   // uçuş alanı kapısı (arka duvar)
-  P.poly([I(7.2, 0), I(8.25, 0), I(8.25, 0, 104), I(7.2, 0, 104)], '#6f7a82', true);
-  P.poly([I(7.28, 0, 4), I(8.17, 0, 4), I(8.17, 0, 98), I(7.28, 0, 98)], '#8a959d', true);
-  P.poly([I(7.35, 0, 62), I(8.1, 0, 62), I(8.1, 0, 88), I(7.35, 0, 88)], '#cfe3ee');
-  P.onWall(I(7.3, 0, 124), 1, c => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, 30, 12); c.fillStyle = '#fff'; c.font = 'bold 6px Arial'; c.fillText('UÇUŞ ALANI', 2, 8.5); });
+  P.poly([I(10.2, 0), I(11.25, 0), I(11.25, 0, 104), I(10.2, 0, 104)], '#6f7a82', true);
+  P.poly([I(10.28, 0, 4), I(11.17, 0, 4), I(11.17, 0, 98), I(10.28, 0, 98)], '#8a959d', true);
+  P.poly([I(10.35, 0, 62), I(11.1, 0, 62), I(11.1, 0, 88), I(10.35, 0, 88)], '#cfe3ee');
+  P.onWall(I(10.3, 0, 124), 1, c => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, 30, 12); c.fillStyle = '#fff'; c.font = 'bold 6px Arial'; c.fillText('UÇUŞ ALANI', 2, 8.5); });
   // beyaz tahta (sol duvar, Burka köşesi)
   P.onWall(I(0, 5.55, 140), -1, c => {
     c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(3, 3, 72, 54);
@@ -75,16 +78,19 @@ export function drawStatic(P, assets) {
     c.font = 'italic 9px "Segoe Print","Comic Sans MS",cursive'; c.fillStyle = '#1f4fa0'; c.fillText('CL/CD?', 38, 45);
     c.fillStyle = PAL.red; c.fillText('SKS!!', 6, 46);
   });
+  // haftalık plan panosu (sol duvar)
+  P.onWall(I(0, 7.7, 132), -1, c => { c.fillStyle = '#2b2f33'; c.fillRect(0, 0, 48, 36); c.fillStyle = '#f3efe6'; c.font = 'bold 5px Arial'; c.fillText('HAFTALIK PLAN', 4, 7);
+    [['#e0b21c', 'KORAL'], ['#3f9a5c', 'BARLAS'], ['#4a7fc1', 'BARKAN']].forEach(([col, t], i) => { c.fillStyle = col; c.fillRect(4, 11 + i * 8, 8, 5); c.fillStyle = '#ddd'; c.fillText(t, 15, 15.5 + i * 8); }); });
   // çıkış kapısı (sol duvar)
-  P.poly([I(0, 6.2), I(0, 7.45), I(0, 7.45, 104), I(0, 6.2, 104)], '#7a5236', true);
-  P.poly([I(0, 6.28), I(0, 7.37), I(0, 7.37, 98), I(0, 6.28, 98)], '#8d6141', true);
-  a = I(0, 6.45, 50); P.ell(a[0], a[1], 2.2, 2.2, '#d8c27a');
-  P.onWall(I(0, 7.35, 124), -1, c => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, 30, 12); c.fillStyle = '#fff'; c.font = 'bold 6px Arial'; c.fillText('ÇIKIŞ ➜', 4, 8.5); });
+  P.poly([I(0, 8.2), I(0, 9.45), I(0, 9.45, 104), I(0, 8.2, 104)], '#7a5236', true);
+  P.poly([I(0, 8.28), I(0, 9.37), I(0, 9.37, 98), I(0, 8.28, 98)], '#8d6141', true);
+  a = I(0, 8.45, 50); P.ell(a[0], a[1], 2.2, 2.2, '#d8c27a');
+  P.onWall(I(0, 9.35, 124), -1, c => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, 30, 12); c.fillStyle = '#fff'; c.font = 'bold 6px Arial'; c.fillText('ÇIKIŞ ➜', 4, 8.5); });
   // kablolar
   x.lineCap = 'round';
   x.strokeStyle = '#1c1c1c'; x.lineWidth = 1.8; a = I(.8, .9); b = I(1.6, 2.6); let c3 = I(0, 2.9);
   x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo(b[0], b[1], c3[0], c3[1]); x.stroke();
-  x.strokeStyle = '#e0782a'; a = I(8.2, 4.4); b = I(6.6, 6.8); c3 = I(4.6, 7.9);
+  x.strokeStyle = '#e0782a'; a = I(11.2, 4.4); b = I(9.6, 7.6); c3 = I(7.6, 8.4);
   x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo(b[0], b[1], c3[0], c3[1]); x.stroke();
 }
 
@@ -125,14 +131,31 @@ export const PROPS = [
     draw: P => { P.floorShadow(3.15, 3.15, 2.7, 1.7, .25); P.desk(3.15, 3.15, 2.7, 1.7, 44, '#c69a62');
       drone(P, 3.9, 3.9, 44, '#5a2d2d'); P.box(4.7, 3.4, 44, .5, .4, 14, PAL.card, true); P.box(5.3, 4.2, 44, .3, .2, 8, '#e07a2e');
       P.box(4.6, 4.3, 44, .35, .25, 3, '#2a5d8f'); P.box(3.4, 4.45, 44, .1, .1, 8, '#9b2d1c'); P.box(3.55, 4.5, 44, .1, .1, 8, '#9b2d1c'); } },
-  { id: 'ela', fp: [8.1, 2.1, .8, .8], h: 110, station: { stand: [7, 2], label: 'Medya köşesi (Ela)' },
-    draw: P => { const c = P.I(8.5, 2.5, 0); P.blob(8.5, 2.5, 14, 6, .22); P.seg(c[0], c[1], c[0], c[1] - 70, 2, '#333'); P.seg(c[0], c[1], c[0] - 10, c[1] + 4, 2, '#333'); P.seg(c[0], c[1], c[0] + 10, c[1] + 4, 2, '#333');
+  { id: 'ela', fp: [11.1, 2.1, .8, .8], h: 110, station: { stand: [10, 2], label: 'Medya köşesi (Ela)' },
+    draw: P => { const c = P.I(11.5, 2.5, 0); P.blob(11.5, 2.5, 14, 6, .22); P.seg(c[0], c[1], c[0], c[1] - 70, 2, '#333'); P.seg(c[0], c[1], c[0] - 10, c[1] + 4, 2, '#333'); P.seg(c[0], c[1], c[0] + 10, c[1] + 4, 2, '#333');
       P.x.strokeStyle = '#f6f2e6'; P.x.lineWidth = 4; P.x.beginPath(); P.x.ellipse(c[0], c[1] - 84, 14, 14, 0, 0, 7); P.x.stroke(); P.x.strokeStyle = '#999'; P.x.lineWidth = 1; P.x.stroke(); } },
-  { id: 'cay', fp: [8.05, 4.05, .85, 1.8], h: 70, station: { stand: [7, 4], label: 'Çay ocağı' },
-    draw: P => { P.floorShadow(8.05, 4.05, .85, 1.8); P.desk(8.05, 4.05, .85, 1.8, 34, '#7a5236'); P.box(8.25, 4.25, 34, .34, .34, 14, '#b8bdc2'); P.box(8.3, 4.3, 48, .24, .24, 10, '#b8bdc2');
-      [[8.2, 4.9], [8.5, 5.0], [8.25, 5.3], [8.55, 5.45]].forEach(q => P.box(q[0], q[1], 34, .09, .09, 8, '#9b2d1c')); P.box(8.2, 5.55, 34, .4, .2, 6, '#e8e1cc'); } },
-  { id: 'karton', fp: [8.1, 6.15, .85, 1.7], h: 70, station: null,
-    draw: P => { P.box(8.12, 6.2, 0, .78, .7, 28, PAL.card, true); P.box(8.2, 6.3, 28, .55, .5, 20, '#a97d4b', true); P.box(8.15, 7.05, 0, .7, .7, 22, '#b48552', true); } }
+  { id: 'cay', fp: [11.05, 4.05, .85, 1.8], h: 70, station: { stand: [10, 4], label: 'Çay ocağı' },
+    draw: P => { P.floorShadow(11.05, 4.05, .85, 1.8); P.desk(11.05, 4.05, .85, 1.8, 34, '#7a5236'); P.box(11.25, 4.25, 34, .34, .34, 14, '#b8bdc2'); P.box(11.3, 4.3, 48, .24, .24, 10, '#b8bdc2');
+      [[11.2, 4.9], [11.5, 5.0], [11.25, 5.3], [11.55, 5.45]].forEach(q => P.box(q[0], q[1], 34, .09, .09, 8, '#9b2d1c')); P.box(11.2, 5.55, 34, .4, .2, 6, '#e8e1cc'); } },
+  { id: 'karton', fp: [11.1, 7.15, .85, 2.7], h: 70, station: null,
+    draw: P => { P.box(11.12, 7.2, 0, .78, .7, 28, PAL.card, true); P.box(11.2, 7.3, 28, .55, .5, 20, '#a97d4b', true); P.box(11.15, 8.05, 0, .7, .7, 22, '#b48552', true); P.box(11.2, 8.95, 0, .6, .8, 34, '#b98c58', true); } },
+  { id: 'cnc', fp: [7.3, .15, 2.2, .8], h: 100, station: { stand: [8, 1], label: 'Lazer CNC' },
+    draw: P => { P.floorShadow(7.3, .15, 2.2, .95); P.box(7.3, .15, 0, 2.2, .95, 44, '#d8d2c2', true); P.box(7.3, .15, 44, 2.2, .95, 4, '#3a3d42');
+      P.poly([P.I(7.45, .3, 48), P.I(9.35, .3, 48), P.I(9.35, .95, 48), P.I(7.45, .95, 48)], 'rgba(230,120,40,.35)');
+      P.box(7.45, .2, 48, .5, .3, 22, '#3a3d42'); P.box(9.0, .3, 44, .3, .5, 3, '#c8231f');
+      P.onWall(P.I(7.5, 1.1, 30), 1, c => { c.fillStyle = '#16140f'; c.fillRect(0, 0, 26, 9); c.fillStyle = '#e0b21c'; c.font = 'bold 5px Arial'; c.fillText('LAZER', 3, 6.5); }); } },
+  { id: 'tunel', fp: [6.6, 3.3, 3.2, .9], h: 70, station: { stand: [8, 5], label: 'Rüzgâr tüneli' },
+    draw: P => { P.floorShadow(6.6, 3.3, 3.2, .9, .25); [[6.7, 3.4], [9.6, 3.4], [6.7, 4.05], [9.6, 4.05]].forEach(q => P.box(q[0], q[1], 0, .1, .1, 22, PAL.metal));
+      P.box(6.6, 3.3, 22, .6, .9, 30, '#5f666c'); P.box(7.2, 3.4, 26, 1.9, .7, 22, 'rgba(190,220,235,.55)'); P.box(9.1, 3.3, 22, .7, .9, 30, '#4a5056');
+      const c = P.I(9.45, 3.75, 37); P.ell(c[0], c[1], 9, 9, '#2c2f33'); P.ell(c[0], c[1], 3, 3, '#888');
+      const w = P.I(8.1, 3.75, 37); P.x.fillStyle = '#e8e4d8'; P.x.fillRect(w[0] - 14, w[1] - 2, 28, 4); } },
+  { id: 'kompozit', fp: [.15, 6.15, .9, 1.4], h: 70, station: { stand: [1, 6], label: 'Kompozit masası' },
+    draw: P => { P.floorShadow(.15, 6.15, .9, 1.4); P.desk(.15, 6.15, .9, 1.4, 42, '#8d939a'); P.box(.25, 6.3, 42, .7, 1.1, 2, '#1d1f22');
+      P.x.strokeStyle = 'rgba(255,255,255,.15)'; P.x.lineWidth = .7; for (let k = 0; k < 8; k++) { const a = P.I(.25, 6.3 + k * .14, 44), b = P.I(.95, 6.3 + k * .14, 44); P.x.beginPath(); P.x.moveTo(a[0], a[1]); P.x.lineTo(b[0], b[1]); P.x.stroke(); }
+      P.box(.35, 7.2, 42, .25, .25, 18, '#3f6f8f'); } },
+  { id: 'kanepe', fp: [5.4, 9.0, 2.6, .85], h: 60, station: { stand: [6, 8], label: 'Dinlenme köşesi' },
+    draw: P => { P.floorShadow(5.4, 8.9, 2.6, .9, .25); P.box(5.4, 8.9, 0, 2.6, .9, 16, '#5a3d6b', true); P.box(5.4, 9.5, 16, 2.6, .3, 22, '#4c3359', true);
+      P.box(5.4, 8.9, 16, .25, .6, 10, '#4c3359'); P.box(7.75, 8.9, 16, .25, .6, 10, '#4c3359'); P.box(6.2, 9.0, 16, .5, .35, 7, '#e0b21c'); } }
 ];
 
 export const MARKERS = [
@@ -142,15 +165,19 @@ export const MARKERS = [
   { id: 'baskan', icon: '📋', label: 'Başkan', at: [6.1, .55, 84] },
   { id: 'aero', icon: '🌀', label: 'Aerodinamik', at: [.55, 4, 96] },
   { id: 'ada', icon: '🔋', label: 'Batarya', at: [4.5, 4, 74] },
-  { id: 'ela', icon: '📷', label: 'Vlog', at: [8.5, 2.5, 120] },
-  { id: 'cay', icon: '☕', label: 'Çay ocağı', at: [8.45, 4.9, 74] },
-  { id: 'ucus', icon: '🛫', label: 'Uçuş alanı', at: [7.7, 0, 132], door: true },
-  { id: 'cikis', icon: '🚪', label: 'Kampüse çık', at: [0, 6.8, 132], door: true }
+  { id: 'ela', icon: '📷', label: 'Vlog', at: [11.5, 2.5, 120] },
+  { id: 'cay', icon: '☕', label: 'Çay ocağı', at: [11.45, 4.9, 74] },
+  { id: 'cnc', icon: '✂️', label: 'Lazer CNC', at: [8.4, .6, 104] },
+  { id: 'tunel', icon: '🌬️', label: 'Rüzgâr tüneli', at: [8.2, 3.75, 82] },
+  { id: 'kompozit', icon: '🧵', label: 'Kompozit', at: [.6, 6.85, 76] },
+  { id: 'kanepe', icon: '🛋️', label: 'Dinlen', at: [6.7, 9.3, 60] },
+  { id: 'ucus', icon: '🛫', label: 'Uçuş alanı', at: [10.7, 0, 132], door: true },
+  { id: 'cikis', icon: '🚪', label: 'Kampüse çık', at: [0, 8.8, 132], door: true }
 ];
 
 export const DOORS = {
-  ucus: { stand: [7, 0], label: 'Uçuş alanı', poly: T => [T(7.2, 0), T(8.25, 0), T(8.25, 0, 104), T(7.2, 0, 104)] },
-  cikis: { stand: [0, 6], label: 'Kampüse çık', to: 'kampus', arrive: 'atolye', poly: T => [T(0, 6.2), T(0, 7.45), T(0, 7.45, 104), T(0, 6.2, 104)] }
+  ucus: { stand: [10, 0], label: 'Uçuş alanı', poly: T => [T(10.2, 0), T(11.25, 0), T(11.25, 0, 104), T(10.2, 0, 104)] },
+  cikis: { stand: [0, 8], label: 'Kampüse çık', to: 'kampus', arrive: 'atolye', poly: T => [T(0, 8.2), T(0, 9.45), T(0, 9.45, 104), T(0, 8.2, 104)] }
 };
 
 // Yürünemez karolar
@@ -180,10 +207,12 @@ function animAtolye(P, id, t, world) {
     x.restore();
   }
   if (id === 'yazici') { const p = P.I(4.85, .9, 96); x.fillStyle = Math.sin(t * 5) > 0 ? '#7bff8a' : '#2a5'; x.fillRect(p[0] - 3, p[1], 3, 2); const n = P.I(4.5 + Math.sin(t * 2.3) * .2, .55, 66); x.fillStyle = '#ddd'; x.fillRect(n[0] - 3, n[1], 6, 3); }
-  if (id === 'cay') { x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; for (let k = 0; k < 2; k++) { const p = P.I(8.42, 4.42, 58), o = ((t * 18 + k * 12) % 24); x.beginPath(); x.moveTo(p[0] + k * 3, p[1] - o); x.quadraticCurveTo(p[0] + 4 + k * 3, p[1] - o - 5, p[0] + k * 3, p[1] - o - 10); x.stroke(); } }
+  if (id === 'tunel') { x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1; for (let k = 0; k < 4; k++) { const o = ((t * 1.8 + k * .45) % 1.8); const a2 = P.I(7.25 + o, 3.5 + k * .15, 30 + k * 3), b2 = P.I(7.45 + o, 3.5 + k * .15, 30 + k * 3); x.beginPath(); x.moveTo(a2[0], a2[1]); x.lineTo(b2[0], b2[1]); x.stroke(); } }
+  if (id === 'cnc') { const p = P.I(7.6 + (Math.sin(t * 1.3) * .5 + .5) * 1.5, .55, 49); x.fillStyle = Math.sin(t * 20) > 0 ? '#ff6a3a' : '#ffd0a0'; x.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3); }
+  if (id === 'cay') { x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; for (let k = 0; k < 2; k++) { const p = P.I(11.42, 4.42, 58), o = ((t * 18 + k * 12) % 24); x.beginPath(); x.moveTo(p[0] + k * 3, p[1] - o); x.quadraticCurveTo(p[0] + 4 + k * 3, p[1] - o - 5, p[0] + k * 3, p[1] - o - 10); x.stroke(); } }
   if (id === 'yazilim') { const p = P.I(2.4, .25, 62); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(p[0] + 2, p[1] + 2 + ((t * 8) | 0) % 8, 10, 1); }
 }
 
-export const ATOLYE = { id: 'atolye', name: 'KAAN Atölyesi', W: ROOM.W, D: ROOM.D, H: ROOM.H, drawStatic, props: PROPS, doors: DOORS, markers: MARKERS, anim: animAtolye, start: [4.5, 7.3] };
+export const ATOLYE = { id: 'atolye', name: 'KAAN Atölyesi', W: ROOM.W, D: ROOM.D, H: ROOM.H, drawStatic, props: PROPS, doors: DOORS, markers: MARKERS, anim: animAtolye, start: [6.5, 7.5] };
 
 export { Painter };
