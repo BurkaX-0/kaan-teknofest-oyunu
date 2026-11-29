@@ -87,18 +87,18 @@ export function drawStatic(P, assets) {
 }
 
 // --- Mobilyalar ---
-function drone(P, a, b, z, col = '#30343a') {
+export function drone(P, a, b, z, col = '#30343a') {
   const e = [[-.42, -.42], [.42, -.42], [.42, .42], [-.42, .42]].map(q => P.I(a + q[0], b + q[1], z + 4));
   P.seg(e[0][0], e[0][1], e[2][0], e[2][1], 3.2, '#2a2d31'); P.seg(e[1][0], e[1][1], e[3][0], e[3][1], 3.2, '#2a2d31');
   e.forEach(q => { P.ell(q[0], q[1] - 3, 3, 2, '#555'); P.x.fillStyle = 'rgba(25,25,25,.3)'; P.x.beginPath(); P.x.ellipse(q[0], q[1] - 5, 12, 6, 0, 0, 7); P.x.fill(); });
   P.box(a - .14, b - .14, z, .28, .28, 7, col); P.box(a - .08, b + .15, z + 7, .16, .1, 4, '#e07a2e');
 }
-function laptop(P, a, b, z, glow = '#4aa3b8') {
+export function laptop(P, a, b, z, glow = '#4aa3b8') {
   P.box(a, b, z, .5, .35, 2, '#8d939a');
   P.poly([P.I(a, b, z + 2), P.I(a + .5, b, z + 2), P.I(a + .5, b, z + 22), P.I(a, b, z + 22)], '#22272d');
   P.poly([P.I(a + .04, b, z + 5), P.I(a + .46, b, z + 5), P.I(a + .46, b, z + 19), P.I(a + .04, b, z + 19)], glow);
 }
-function chair(P, a, b, col = '#2f3e4e') {
+export function chair(P, a, b, col = '#2f3e4e') {
   [[a + .02, b + .02], [a + .38, b + .02], [a + .02, b + .38], [a + .38, b + .38]].forEach(q => P.box(q[0], q[1], 0, .06, .06, 20, PAL.metal));
   P.box(a, b, 20, .46, .46, 4, col);
 }
@@ -143,28 +143,39 @@ export const MARKERS = [
   { id: 'ela', icon: '📷', label: 'Vlog', at: [8.5, 2.5, 120] },
   { id: 'cay', icon: '☕', label: 'Çay ocağı', at: [8.45, 4.9, 74] },
   { id: 'ucus', icon: '🛫', label: 'Uçuş alanı', at: [7.7, 0, 132], door: true },
-  { id: 'cikis', icon: '🚪', label: 'Kampüs', at: [0, 6.8, 132], door: true }
+  { id: 'cikis', icon: '🚪', label: 'Kampüse çık', at: [0, 6.8, 132], door: true }
 ];
 
 export const DOORS = {
-  ucus: { stand: [7, 0], label: 'Uçuş alanı' },
-  cikis: { stand: [0, 6], label: 'Kampüse çık' }
+  ucus: { stand: [7, 0], label: 'Uçuş alanı', poly: T => [T(7.2, 0), T(8.25, 0), T(8.25, 0, 104), T(7.2, 0, 104)] },
+  cikis: { stand: [0, 6], label: 'Kampüse çık', to: 'kampus', arrive: 'atolye', poly: T => [T(0, 6.2), T(0, 7.45), T(0, 7.45, 104), T(0, 6.2, 104)] }
 };
 
 // Yürünemez karolar
-export function blockedGrid() {
-  const g = Array.from({ length: ROOM.W }, () => Array(ROOM.D).fill(false));
-  for (const p of PROPS) {
+export function blockedGrid(room) {
+  const g = Array.from({ length: room.W }, () => Array(room.D).fill(false));
+  for (const p of room.props) {
     const [a, b, w, d] = p.fp;
-    for (let i = Math.floor(a); i < Math.ceil(a + w - .05); i++) for (let j = Math.floor(b); j < Math.ceil(b + d - .05); j++) if (g[i]) g[i][j] = true;
+    if (p.walk) continue;
+    for (let i = Math.floor(a); i < Math.ceil(a + w - .05); i++) for (let j = Math.floor(b); j < Math.ceil(b + d - .05); j++) if (g[i] && j >= 0 && j < room.D) g[i][j] = true;
   }
+  for (const [i, j] of room.extraBlocked || []) g[i][j] = true;
   return g;
 }
 
-export function bakeRoom(zoom, dpr, assets) {
-  const sprites = PROPS.map((p, k) => ({ ...p, sprite: bakeSprite({ footprint: p.fp, height: p.h, zoom, dpr, draw: p.draw, seed: 11 + k }) }));
-  const st = bakeSprite({ footprint: [0, 0, ROOM.W, ROOM.D], height: ROOM.H, zoom, dpr, draw: P => drawStatic(P, assets), seed: 5, pad: 10 });
+export function bakeRoom(room, zoom, dpr, assets) {
+  const sprites = room.props.map((p, k) => ({ ...p, sprite: bakeSprite({ footprint: p.fp, height: p.h, zoom, dpr, draw: p.draw, seed: 11 + k }) }));
+  const st = bakeSprite({ footprint: [0, 0, room.W, room.D], height: room.H, zoom, dpr, draw: P => room.drawStatic(P, assets), seed: 5, pad: 10 });
   return { props: sprites, stat: st };
 }
+
+function animAtolye(P, id, t) {
+  const x = P.x;
+  if (id === 'yazici') { const p = P.I(4.85, .9, 96); x.fillStyle = Math.sin(t * 5) > 0 ? '#7bff8a' : '#2a5'; x.fillRect(p[0] - 3, p[1], 3, 2); const n = P.I(4.5 + Math.sin(t * 2.3) * .2, .55, 66); x.fillStyle = '#ddd'; x.fillRect(n[0] - 3, n[1], 6, 3); }
+  if (id === 'cay') { x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; for (let k = 0; k < 2; k++) { const p = P.I(8.42, 4.42, 58), o = ((t * 18 + k * 12) % 24); x.beginPath(); x.moveTo(p[0] + k * 3, p[1] - o); x.quadraticCurveTo(p[0] + 4 + k * 3, p[1] - o - 5, p[0] + k * 3, p[1] - o - 10); x.stroke(); } }
+  if (id === 'yazilim') { const p = P.I(2.4, .25, 62); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(p[0] + 2, p[1] + 2 + ((t * 8) | 0) % 8, 10, 1); }
+}
+
+export const ATOLYE = { id: 'atolye', name: 'KAAN Atölyesi', W: ROOM.W, D: ROOM.D, H: ROOM.H, drawStatic, props: PROPS, doors: DOORS, markers: MARKERS, anim: animAtolye, start: [4.5, 7.3] };
 
 export { Painter };

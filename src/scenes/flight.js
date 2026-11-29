@@ -26,7 +26,7 @@ export function enter(game, { mission = 'practice' }) {
   for (let i = 0; i < M.drops; i++) seq.splice(3 + Math.floor(rnd() * (seq.length - 3)), 0, 'drop');
   const tight = 1 - Math.min(.35, (M.comp ? .12 : 0) + season * .04);
   const objs = seq.map((k, i) => ({ k, z: 60 + i * SPACING, x: (rnd() - .5) * (k === 'gate' ? 14 : 18), y: k === 'gate' ? (M.boat ? .6 : 2.6 + rnd() * 3.2) : 0,
-    w: k === 'gate' ? 6.2 * tight : 3.2 * (T === 'KORAL' ? 1.35 : 1), h: 4.2 * tight, done: false, hit: null }));
+    w: k === 'gate' ? 7 * tight : 3.2 * (T === 'KORAL' ? 1.35 : 1), h: 5 * tight, done: false, hit: null }));
   const scenery = []; for (let i = 0; i < 140; i++) scenery.push({ z: i * 9 + rnd() * 6, x: (rnd() < .5 ? -1 : 1) * (16 + rnd() * 40), k: rnd() < .7 ? 'tree' : 'pole', s: .8 + rnd() * .7 });
   st = {
     t: 0, x: 0, y: 2.5, z: 0, vx: 0, vy: 0, roll: 0, pitch: 0,
@@ -105,8 +105,8 @@ export function update(game, dt) {
     o.done = true;
     if (o.k === 'gate') {
       const dx = Math.abs(st.x - o.x), dy = Math.abs(st.y - o.y);
-      if (dx < o.w / 2 - .5 && dy < o.h / 2 - .4) { st.gates++; o.hit = true; G.audio.coin(); say(dx < .8 && dy < .8 ? 'TAM ORTADAN!' : 'KAPI GEÇİLDİ'); if (dx < .8 && dy < .8) st.bonus = (st.bonus || 0) + 1; }
-      else if (dx < o.w / 2 + .6 && dy < o.h / 2 + .6) { o.hit = false; st.hp -= 22; st.hits++; G.audio.bad(); say('ÇERÇEVEYE SÜRTTÜN', false); }
+      if (dx < o.w / 2 - .15 && dy < o.h / 2 - .15) { st.gates++; o.hit = true; G.audio.coin(); say(dx < .8 && dy < .8 ? 'TAM ORTADAN!' : 'KAPI GEÇİLDİ'); if (dx < .8 && dy < .8) st.bonus = (st.bonus || 0) + 1; }
+      else if (dx < o.w / 2 + .35 && dy < o.h / 2 + .35) { o.hit = false; st.hp -= 12; st.hits++; G.audio.bad(); say('ÇERÇEVEYE SÜRTTÜN', false); }
       else { o.hit = false; say('KAPI KAÇTI', false); G.audio.tone(200, .2, 'triangle', .15); }
     } else if (o.k === 'scan') {
       const ok = Math.abs(st.x - o.x) < 3.2 && st.y < 4.2;
@@ -188,6 +188,9 @@ export function draw(game, ctx) {
   for (const s of st.scenery) { if (M.boat && s.k === 'tree') continue; if (s.z > camZ + 1 && s.z < camZ + 170) list.push({ z: s.z, d: () => drawScenery(ctx, P, s) }); }
   for (const o of st.objs) { if (o.z > camZ + 1 && o.z < camZ + 200) list.push({ z: o.z, d: () => drawObj(ctx, P, o) }); }
   list.sort((a, b) => b.z - a.z).forEach(o => o.d());
+  // nişangâh: araç bir sonraki kapıdan nereden geçecek
+  const next = st.objs.find(o => !o.done && o.k === 'gate' && o.z > st.z);
+  if (next && !M.boat) { const r = P(st.x, st.y, next.z); if (r) { const inside = Math.abs(st.x - next.x) < next.w / 2 - .15 && Math.abs(st.y - next.y) < next.h / 2 - .15; const rr = Math.max(5, r[2] * .5); ctx.strokeStyle = inside ? 'rgba(120,230,140,.95)' : 'rgba(255,120,100,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r[0], r[1], rr, 0, 7); ctx.moveTo(r[0] - rr * 1.6, r[1]); ctx.lineTo(r[0] - rr * .6, r[1]); ctx.moveTo(r[0] + rr * .6, r[1]); ctx.lineTo(r[0] + rr * 1.6, r[1]); ctx.moveTo(r[0], r[1] - rr * 1.6); ctx.lineTo(r[0], r[1] - rr * .6); ctx.moveTo(r[0], r[1] + rr * .6); ctx.lineTo(r[0], r[1] + rr * 1.6); ctx.stroke(); } }
   // gölge + drone
   const sh = M.boat ? null : P(st.x, 0, st.z); if (sh) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(sh[0], sh[1], sh[2] * 1.1, sh[2] * .3, 0, 0, 7); ctx.fill(); }
   const dp = P(st.x, st.y, st.z); if (dp) drawDrone(ctx, dp[0], dp[1], dp[2]);

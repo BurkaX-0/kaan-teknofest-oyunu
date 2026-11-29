@@ -46,24 +46,33 @@ export function panel({ title, sub, tape, body = [], actions = [], onClose, dism
 // Diyalog: sırayla satırlar; son satırda seçenekler. Promise döner (seçilen değer).
 export function dialog(lines, game) {
   return new Promise(res => {
-    let i = 0;
+    let i = 0, curChoices = null, advance = null;
+    const onKey = e => {
+      if (!document.querySelector('[data-layer=dialog]')) return;
+      if (curChoices) { const n = parseInt(e.key, 10); if (n >= 1 && n <= curChoices.length) { e.preventDefault(); e.stopImmediatePropagation(); curChoices[n - 1].click(); } return; }
+      if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); advance && advance(); }
+    };
+    window.addEventListener('keydown', onKey, true);
+    const finish = v => { window.removeEventListener('keydown', onKey, true); removeLayer('dialog'); res(v); };
     const show = () => {
       const L = lines[i];
       const cv = h('canvas', { width: 140, height: 140 });
       if (L.look) drawPortrait(cv, L.look);
       const isLast = i === lines.length - 1;
       const ch = (isLast && L.choices) ? h('div', { class: 'ch' }, L.choices.map((c, k) => {
-        const b = h('button', { class: 'btn', disabled: c.disabled ? 'disabled' : false }, c.label, c.eff ? h('span', { class: 'eff' }, c.eff) : null);
-        b.addEventListener('click', e => { e.stopPropagation(); game?.audio.click(); removeLayer('dialog'); res(c.value ?? k); });
+        const b = h('button', { class: 'btn', disabled: c.disabled ? 'disabled' : false }, h('span', { class: 'key' }, String(k + 1)), c.label, c.eff ? h('span', { class: 'eff' }, c.eff) : null);
+        b.addEventListener('click', e => { e.stopPropagation(); game?.audio.click(); finish(c.value ?? k); });
         return b;
       })) : null;
       const box = h('div', { class: 'box' }, L.look ? cv : null,
         h('div', { class: 'who' }, L.who || '', L.role ? h('span', {}, L.role) : null),
         h('div', { class: 'txt', html: L.text }), ch,
-        ch ? null : h('div', { class: 'more' }, isLast ? 'kapat ▸' : 'devam ▸'));
+        ch ? null : h('div', { class: 'more' }, (isLast ? 'kapat' : 'devam') + ' · boşluk ▸'));
+      curChoices = ch ? [...ch.querySelectorAll('button')] : null;
       if (!L.look) box.style.paddingLeft = '16px';
       const wrap = h('div', { class: 'dlg', role: 'dialog' }, box);
-      if (!ch) wrap.addEventListener('click', () => { game?.audio.click(); i++; if (i < lines.length) show(); else { removeLayer('dialog'); res(null); } });
+      advance = ch ? null : () => { game?.audio.click(); i++; if (i < lines.length) show(); else finish(null); };
+      if (!ch) wrap.addEventListener('click', advance);
       layer('dialog', wrap);
       setTimeout(() => box.querySelector('button')?.focus(), 30);
     };

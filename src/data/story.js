@@ -3,7 +3,8 @@ export const CHAPTERS = [
   { id: 0, title: 'Prolog: İlk gün', season: 'Ekim', weeks: 2, mission: 'test',
     goal: 'Atölyeyi tanı ve {team}\'ın ilk test uçuşunu yap.',
     intro: [
-      ['gorkem', 'Hoş geldin {name}. Ben Görkem, kulübün başkanıyım. Burası atölye: kalbimiz, mutfağımız, bazen de yatakhanemiz.'],
+      ['gorkem', 'Hoş geldin {name}. Ben Görkem, kulübün başkanıyım. Dün gece SKS\'den kötü bir mektup aldık, ama sen tam zamanında geldin.'],
+      ['gorkem', 'Burası atölye: kalbimiz, mutfağımız, bazen de yatakhanemiz. Bu yıl derece alamazsak burası depo olacak.'],
       ['gorkem', 'Seni {team} takımına yazdık. Araç var, ekip var, bütçe... bütçe de bir şekilde olacak.'],
       ['burka', 'Ben Burka, aerodinamikteyim. Köşedeki tahtada gördüğün kanat profili benim. Uçar. Büyük ihtimalle.'],
       ['mehmet', 'Ve ben de Mehmet! Hoş geldin dansımı görmeden kimse resmen üye sayılmaz.'],

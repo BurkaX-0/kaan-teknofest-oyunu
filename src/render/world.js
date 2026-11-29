@@ -1,13 +1,10 @@
 // Atölye dünyası: kamera, derinlik sıralı çizim, yürüme ızgarası, karakterler.
-import { bakeRoom, ROOM, PROPS, blockedGrid, MARKERS } from './room.js';
+import { bakeRoom, blockedGrid } from './room.js';
+import { ROOMS } from './rooms.js';
 import { drawPerson, drawCat } from './people.js';
 import { Painter } from './iso.js';
 
-const ROOM_BOUNDS = { x0: -290, x1: 320, y0: -195, y1: 290 };
-const DOOR_POLYS = T => ({
-  ucus: [T(7.2, 0), T(8.25, 0), T(8.25, 0, 104), T(7.2, 0, 104)],
-  cikis: [T(0, 6.2), T(0, 7.45), T(0, 7.45, 104), T(0, 6.2, 104)]
-});
+const boundsOf = R => ({ x0: -R.D * 32 - 34, x1: R.W * 32 + 32, y0: -R.H - 25, y1: (R.W + R.D) * 16 + 18 });
 function inPoly(x, y, p) {
   let c = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (((p[i][1] > y) !== (p[j][1] > y)) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
@@ -17,13 +14,20 @@ function inPoly(x, y, p) {
 export class World {
   constructor(game) {
     this.g = game; this.actors = []; this.baked = null; this.zoom = 1; this.cam = { x: 16, y: 48, tx: 16, ty: 48 };
-    this.grid = blockedGrid(); this.fx = []; this.time = 0; this.follow = null; this.highlight = null;
+    this.fx = []; this.time = 0; this.follow = null; this.highlight = null; this.cache = {};
+    this.setRoom('atolye', false);
+  }
+  setRoom(id, bake = true) {
+    this.room = ROOMS[id]; this.grid = blockedGrid(this.room); this.B = boundsOf(this.room);
+    this.cam.ty = (this.B.y0 + this.B.y1) / 2 + 8; this.cam.y = this.cam.ty;
+    if (bake) this.resize();
   }
   resize() {
-    const { vw, vh, dpr } = this.g;
-    const fit = Math.min(vw / (ROOM_BOUNDS.x1 - ROOM_BOUNDS.x0), (vh - 30) / (ROOM_BOUNDS.y1 - ROOM_BOUNDS.y0));
+    const { vw, vh, dpr } = this.g, B = this.B;
+    const fit = Math.min(vw / (B.x1 - B.x0), (vh - 30) / (B.y1 - B.y0));
     this.zoom = vw < vh ? Math.min(1.15, Math.max(fit, vh * .7 / 485)) : Math.min(1.6, fit);
-    this.baked = bakeRoom(this.zoom, dpr, this.g.assets);
+    const key = this.room.id + ':' + this.zoom.toFixed(3) + ':' + dpr;
+    this.baked = this.cache[key] || (this.cache[key] = bakeRoom(this.room, this.zoom, dpr, this.g.assets));
   }
   viewW() { return this.g.vw / this.zoom; }
   // ekran <-> dünya
@@ -31,7 +35,7 @@ export class World {
   toWorld(sx, sy) { return [(sx - this.g.vw / 2) / this.zoom + this.cam.x, (sy - this.g.vh / 2) / this.zoom + this.cam.y]; }
   tileToWorld(a, b, c = 0) { return [(a - b) * 32, (a + b) * 16 - c]; }
   worldToTile(wx, wy) { return [(wx / 32 + wy / 16) / 2, (wy / 16 - wx / 32) / 2]; }
-  walkable(i, j) { return i >= 0 && j >= 0 && i < ROOM.W && j < ROOM.D && !this.grid[i][j]; }
+  walkable(i, j) { return i >= 0 && j >= 0 && i < this.room.W && j < this.room.D && !this.grid[i][j]; }
 
   add(actor) { this.actors.push(Object.assign({ x: 4.5, y: 5.5, path: [], speed: 2.2, anim: { state: 'idle', t: Math.random() * 10, facing: 1 } }, actor)); return this.actors.at(-1); }
   get(id) { return this.actors.find(a => a.id === id); }
@@ -78,9 +82,9 @@ export class World {
       } else if (a.brain) a.brain(a, dt, this);
     }
     // kamera
-    const half = this.viewW() / 2, lo = ROOM_BOUNDS.x0 + half, hi = ROOM_BOUNDS.x1 - half;
+    const half = this.viewW() / 2, lo = this.B.x0 + half, hi = this.B.x1 - half;
     if (this.follow && !this.manual) this.cam.tx = this.tileToWorld(this.follow.x, this.follow.y)[0];
-    if (this.follow) this.cam.tx = lo > hi ? (ROOM_BOUNDS.x0 + ROOM_BOUNDS.x1) / 2 : Math.max(lo, Math.min(hi, this.cam.tx));
+    if (this.follow) this.cam.tx = lo > hi ? (this.B.x0 + this.B.x1) / 2 : Math.max(lo, Math.min(hi, this.cam.tx));
     this.cam.x += (this.cam.tx - this.cam.x) * Math.min(1, dt * 4);
     this.cam.y += (this.cam.ty - this.cam.y) * Math.min(1, dt * 4);
     this.fx = this.fx.filter(f => (f.life -= dt) > 0);
@@ -108,7 +112,7 @@ export class World {
     const P = new Painter(ctx, 0, 0);
     if (this.highlight) this.drawHighlight(ctx, this.highlight);
     for (const it of this.sorted()) {
-      if (it.kind === 'prop') { const sp = it.p.sprite; ctx.drawImage(sp.cv, sp.x, sp.y, sp.w, sp.h); this.animProp(P, it.p.id); }
+      if (it.kind === 'prop') { const sp = it.p.sprite; ctx.drawImage(sp.cv, sp.x, sp.y, sp.w, sp.h); this.room.anim?.(P, it.p.id, this.time); }
       else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); a.kind === 'cat' ? drawCat(ctx, wx, wy, a.anim) : drawPerson(ctx, wx, wy, a.look, a.anim); }
     }
     for (const f of this.fx) f.draw(ctx, f);
@@ -129,8 +133,8 @@ export class World {
     for (let gy = Math.floor(y0 / 160) * 160; gy < y1; gy += 160) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
     ctx.stroke();
     ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = 'rgba(224,178,28,.22)';
-    ctx.fillText('KAAN TEKNOLOJİ KULÜBÜ · ATÖLYE PLANI · ÖLÇEK 1:50', -270, 300);
-    ctx.fillText('ADANA', 250, -170);
+    ctx.fillText('KAAN TEKNOLOJİ KULÜBÜ · KAMPÜS PLANI · ÖLÇEK 1:50', this.B.x0 + 20, this.B.y1 + 10);
+    ctx.fillText(this.room.name.toLocaleUpperCase('tr') + ' · ADANA', this.B.x1 - 170, this.B.y1 + 10);
     const g = ctx.createRadialGradient(16, 60, 200, 16, 60, 700); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
     ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
@@ -151,7 +155,7 @@ export class World {
   }
   drawMarkers(ctx) {
     const small = this.g.vw < 700;
-    for (const m of MARKERS) {
+    for (const m of this.room.markers) {
       const [wx, wy] = this.tileToWorld(...m.at), goal = this.goals?.has(m.id), near = this.near === m.id;
       const bob = goal ? Math.sin(this.time * 4) * 2.5 : 0, y = wy + bob;
       ctx.font = '600 11px Barlow, sans-serif';
@@ -169,12 +173,6 @@ export class World {
     const P = new Painter(ctx, 0, 0), I = P.I.bind(P), pulse = .35 + Math.sin(this.time * 6) * .15;
     ctx.strokeStyle = `rgba(224,178,28,${pulse + .3})`; ctx.lineWidth = 2; P.path([I(i + .1, j + .1), I(i + .9, j + .1), I(i + .9, j + .9), I(i + .1, j + .9)]); ctx.stroke();
   }
-  animProp(P, id) {
-    const t = this.time, x = P.x;
-    if (id === 'yazici') { const p = P.I(4.85, .9, 96); x.fillStyle = Math.sin(t * 5) > 0 ? '#7bff8a' : '#2a5'; x.fillRect(p[0] - 3, p[1], 3, 2); const n = P.I(4.5 + Math.sin(t * 2.3) * .2, .55, 66); x.fillStyle = '#ddd'; x.fillRect(n[0] - 3, n[1], 6, 3); }
-    if (id === 'cay') { x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; for (let k = 0; k < 2; k++) { const p = P.I(8.42, 4.42, 58), o = ((t * 18 + k * 12) % 24); x.beginPath(); x.moveTo(p[0] + k * 3, p[1] - o); x.quadraticCurveTo(p[0] + 4 + k * 3, p[1] - o - 5, p[0] + k * 3, p[1] - o - 10); x.stroke(); } }
-    if (id === 'yazilim') { const p = P.I(2.4, .25, 62); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(p[0] + 2, p[1] + 2 + ((t * 8) | 0) % 8, 10, 1); }
-  }
   drawBubble(ctx, x, y, text) {
     ctx.font = '600 11px Barlow, sans-serif'; const w = Math.min(160, ctx.measureText(text).width + 14);
     ctx.fillStyle = 'rgba(243,239,230,.96)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 22, w, 20, 6); ctx.fill();
@@ -188,13 +186,13 @@ export class World {
     if (hitActors.length) return { type: 'actor', actor: hitActors.sort((A, B) => (B.x + B.y) - (A.x + A.y))[0] };
     const [a, b] = this.worldToTile(wx, wy);
     const T = this.tileToWorld.bind(this);
-    for (const p of [...PROPS].sort((A, B) => (B.fp[0] + B.fp[1]) - (A.fp[0] + A.fp[1]))) {
+    for (const p of [...this.room.props].sort((A, B) => (B.fp[0] + B.fp[1]) - (A.fp[0] + A.fp[1]))) {
       if (!p.station) continue; const [px, py, w, d] = p.fp, hh = Math.min(p.h, 80);
       const poly = [T(px, py, hh), T(px + w, py, hh), T(px + w, py), T(px + w, py + d), T(px, py + d), T(px, py + d, hh)];
       if (inPoly(wx, wy, poly)) return { type: 'prop', prop: p };
     }
-    for (const [id, poly] of Object.entries(DOOR_POLYS(T))) if (inPoly(wx, wy, poly)) return { type: 'door', id };
-    if (a >= 0 && b >= 0 && a < ROOM.W && b < ROOM.D) return { type: 'floor', tile: [Math.floor(a), Math.floor(b)] };
+    for (const [id, d] of Object.entries(this.room.doors)) if (inPoly(wx, wy, d.poly(T))) return { type: 'door', id };
+    if (a >= 0 && b >= 0 && a < this.room.W && b < this.room.D) return { type: 'floor', tile: [Math.floor(a), Math.floor(b)] };
     return null;
   }
 }

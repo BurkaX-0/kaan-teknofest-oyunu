@@ -14,7 +14,7 @@ export const PEOPLE = {
   mehmet: { name: 'Mehmet Kuyucu', role: 'Kulübün eğlence cücesi', look: { shirt: '#e0a12a', pants: '#3c4a5e', hair: '#141414', hairStyle: 'curly', scale: .9 }, home: [4, 6] },
   ufuk: { name: 'Ufuk Çana', role: 'Malzeme "sorumlusu"', look: { shirt: '#c9c3b5', coat: '#5b5a3a', pants: '#2b2f38', hair: '#2a1d14', hairStyle: 'cap' }, home: [2, 2] },
   yusuf: { name: 'Yusuf Pıtırlı', role: 'Reels uzmanı', look: { shirt: '#7d8590', pants: '#30343c', hair: '#3a2a1c', item: 'phone' }, home: [6, 6] },
-  bahakan: { name: 'Bahakan', role: 'Arabası olan adam', look: { shirt: '#ddd', coat: '#1d1d1f', pants: '#3a4352', hair: '#2a1d14', item: 'keys', hairStyle: 'buzz' }, home: [7, 6] },
+  bahakan: { name: 'Bahakan', role: 'Arabası olan adam', look: { shirt: '#ddd', coat: '#1d1d1f', pants: '#3a4352', hair: '#2a1d14', item: 'keys', hairStyle: 'buzz' }, home: [5, 8], room: 'kampus' },
   ela: { name: 'Ela', role: 'Medya ve sosyal medya', look: { shirt: '#3a8f8a', pants: '#2b2f38', hair: '#5a3420', hairStyle: 'long', item: 'camera' }, home: [7, 3] },
   yigit: { name: 'Yiğit Ünlütürk', role: 'Motivasyon motoru', look: { shirt: '#1e1e1e', pants: '#3b3f46', hair: '#111', hairStyle: 'buzz', scale: 1.12, beard: true }, home: [2, 6] }
 };
@@ -22,3 +22,18 @@ export const PEOPLE = {
 export function playerLook(team) {
   return { shirt: TEAMS[team]?.color || '#2f5f9e', pants: '#2b2f38', hair: '#22160e', stripe: '#f1efe8' };
 }
+
+// Diğer mekânların sakinleri
+export const EXTRAS = {
+  kampus: [
+    { id: 'ogrenci1', name: 'Kantinci Hüseyin Abi', role: 'Tost ustası', look: { shirt: '#f1efe8', pants: '#3a3a3a', hair: '#777', hairStyle: 'buzz', beard: true }, home: [6, 2] },
+    { id: 'ogrenci2', name: 'Kerem', role: 'İTÜ ArıDrone kaptanı (misafir)', look: { shirt: '#f2c230', pants: '#2b2f38', hair: '#1a1410', glasses: true }, home: [3, 7] },
+    { id: 'ogrenci3', name: 'Bekçi Rıza', role: 'Hurdalık nöbetçisi', look: { shirt: '#4a5a3a', coat: '#3d4a30', pants: '#2b2f38', hair: '#555', hairStyle: 'cap' }, home: [8, 4] }
+  ],
+  sks: [
+    { id: 'sksbaskan', name: 'SKS Daire Başkanı', role: 'Ödenek bekçisi', look: { shirt: '#f1efe8', coat: '#3b3f46', tie: '#1d3d5c', pants: '#2b2f38', hair: '#bbb', hairStyle: 'buzz', glasses: true }, home: [6, 0], still: true },
+    { id: 'memur', name: 'Memur Nazmi Bey', role: 'Kaşe sorumlusu', look: { shirt: '#c9d3d6', pants: '#3a4352', hair: '#5a4a3a', beard: true }, home: [3, 0], still: true },
+    { id: 'bekleyen1', name: 'Sırada bekleyen öğrenci', role: '146 numara', look: { shirt: '#8e6bb0', pants: '#2b2f38', hair: '#3a2a1c', hairStyle: 'long', item: 'phone' }, home: [3, 4], still: true },
+    { id: 'bekleyen2', name: 'Uykulu öğrenci', role: 'Sabahtan beri burada', look: { shirt: '#5f8d8a', pants: '#2b2f38', hair: '#222' }, home: [5, 4], still: true }
+  ]
+};

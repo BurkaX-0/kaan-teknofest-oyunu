@@ -1,5 +1,5 @@
 // Atölye sakinlerini dünyaya yerleştirir ve basit davranışlar verir.
-import { PEOPLE, playerLook } from '../data/characters.js';
+import { PEOPLE, EXTRAS, playerLook } from '../data/characters.js';
 
 const IDLE_STATE = { yusuf: 'phone', ela: 'idle', mehmet: 'idle' };
 const LINES = {
@@ -10,7 +10,14 @@ const LINES = {
   ela: ['Bir daha çekelim', 'Işık güzel şimdi', 'Kameraya bakma!'],
   gorkem: ['Toplantı 5\'te', 'Rapor bitti mi?', 'Bütçe dar arkadaşlar'],
   burka: ['Bu kanat uçmaz', 'CL/CD düşük kanka', 'XFLR5 açık'],
-  yigit: ['Bitiricez bunu!', 'Pes yok!', 'Masa sağlam mı?']
+  yigit: ['Bitiricez bunu!', 'Pes yok!', 'Masa sağlam mı?'],
+  sksbaskan: ['Ödenek yok.', 'Dilekçenizi bırakın.', 'Bütçe dönemi bitti.'],
+  memur: ['Sıra numaranız?', 'Kaşe nerede ya...', 'Öğle arası 12-13'],
+  bekleyen1: ['147 ne zaman?', 'Sabahtan beri...'],
+  bekleyen2: ['Zzz...', 'Beni de uyandırın'],
+  ogrenci1: ['Tost hazır!', 'Ayran bitti', 'Kaşarlı mı karışık mı?'],
+  ogrenci2: ['Alman karbon fiberi...', 'Burada ne işim var? Ziyaret.', 'Pistte görüşürüz'],
+  ogrenci3: ['Hurdalığa girmek yasak!', 'Gözüm üstünde', 'Gece nöbetim var']
 };
 
 // Oyuncu yaklaşınca söylenenler
@@ -23,7 +30,12 @@ export const APPROACH = {
   ela: ['Kadraja girme!', 'Bir daha yürü, çekiyorum', 'Işığın önünü kesme', 'Gülümse, yayındayız'],
   gorkem: ['Rapor ne durumda?', 'Toplantıyı unutma', 'Bütçeyi sorma', 'Hepimiz bir takımız'],
   yigit: ['Pes yok!', 'Bugün bitiriyoruz!', 'Omuzlar dik!', 'Masaya dikkat, vurabilirim'],
-  kedi: ['Miyav', 'Mrrr', '...', 'Mrrrav?']
+  kedi: ['Miyav', 'Mrrr', '...', 'Mrrrav?'],
+  sksbaskan: ['Randevunuz var mı?', 'Ödenek kalmadı evladım'],
+  memur: ['Numara alın lütfen', 'Kaşe yok, yarın gelin'],
+  ogrenci2: ['Adana sıcağında erimeyin', 'Bizim pervaneler Alman malı'],
+  ogrenci3: ['Gece burada ne arıyorsun?', 'Ben bakmıyorum, sen de girme'],
+  ogrenci1: ['Tost mu?', 'Bir çay ver diyeyim mi?']
 };
 function wander(a, dt, w) {
   a.wait = (a.wait ?? (1 + Math.random() * 3)) - dt;
@@ -41,6 +53,7 @@ function wander(a, dt, w) {
   }
 }
 
+function idleOnly(a, dt) { a.wait = (a.wait ?? 3) - dt; if (a.wait < 0) { a.wait = 4 + Math.random() * 5; if (LINES[a.id] && Math.random() < .4) { a.bubble = LINES[a.id][Math.floor(Math.random() * LINES[a.id].length)]; setTimeout(() => { a.bubble = null; }, 2600); } } }
 function catBrain(a, dt, w) {
   a.wait = (a.wait ?? 2) - dt; if (a.wait > 0) return;
   a.wait = 4 + Math.random() * 8;
@@ -48,16 +61,24 @@ function catBrain(a, dt, w) {
   for (let k = 0; k < 10; k++) { const ti = Math.floor(Math.random() * 9), tj = Math.floor(Math.random() * 8); if (w.walkable(ti, tj)) { a.speed = 1.4; w.walkTo(a, [ti, tj], () => { a.anim.state = 'sit'; }); break; } }
 }
 
-export function populate(world, state) {
+export function populate(world, state, roomId = 'atolye', at = null) {
   world.actors = [];
+  if (roomId !== 'atolye') {
+    for (const [id, p] of Object.entries(PEOPLE)) if (p.room === roomId) world.add({ id, name: p.name, role: p.role, look: p.look, home: p.home, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.6, brain: wander });
+    for (const p of EXTRAS[roomId] || []) { const a = world.add({ id: p.id, name: p.name, role: p.role, look: p.look, home: p.home, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.4, brain: p.still ? idleOnly : wander }); a.anim.facing = p.still ? -1 : 1; if (p.look.item === 'phone') a.anim.state = 'phone'; }
+    if (state) { const st = at || world.room.start; const pl = world.add({ id: 'player', name: state.name, look: playerLook(state.team), x: st[0], y: st[1], speed: 2.6 }); world.follow = pl; }
+    return world;
+  }
   for (const [id, p] of Object.entries(PEOPLE)) {
+    if (p.room && p.room !== 'atolye') continue;
     const a = world.add({ id, name: p.name, role: p.role, look: (id === 'mehmet' && state?.flags?.osmoBought) ? { ...p.look, item: 'camera' } : p.look, home: p.home, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.6 + Math.random() * .5, brain: wander });
     a.anim.facing = Math.random() < .5 ? 1 : -1;
     if (id === 'mehmet') a.special = (m, dt) => { m.danceT = (m.danceT ?? 6) - dt; if (m.danceT < 0 && !m.path.length) { m.anim.state = m.anim.state === 'dance' ? 'idle' : 'dance'; m.danceT = m.anim.state === 'dance' ? 5 : 10 + Math.random() * 10; } return m.anim.state === 'dance'; };
   }
   world.add({ id: 'kedi', kind: 'cat', name: 'Kara Kedi', x: 2.5, y: 6.5, home: [2, 6], speed: 1.4, brain: catBrain, anim: { state: 'sit', t: 0, facing: 1 } });
   if (state) {
-    const pl = world.add({ id: 'player', name: state.name, look: playerLook(state.team), x: 4.5, y: 7.3, speed: 2.6 });
+    const st = at || world.room.start;
+    const pl = world.add({ id: 'player', name: state.name, look: playerLook(state.team), x: st[0], y: st[1], speed: 2.6 });
     world.follow = pl;
   }
   return world;

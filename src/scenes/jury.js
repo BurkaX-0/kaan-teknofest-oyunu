@@ -44,7 +44,8 @@ function results() {
   const lv = Object.values(S.drone).reduce((a, b) => a + b, 0);
   const design = Math.round((lv - 4) / 20 * 100), quiz = Math.round(R.ok / R.qs.length * 100);
   const moraleAdj = Math.round((S.morale - 50) / 10), fame = Math.min(3, Math.floor(S.ig.followers / 800));
-  const total = Math.max(0, Math.min(100, Math.round(R.flight * .45 + design * .3 + quiz * .25 + moraleAdj + fame)));
+  const intel = S.flags.intel && R.mission === 'odtu' ? 3 : 0;
+  const total = Math.max(0, Math.min(100, Math.round(R.flight * .45 + design * .3 + quiz * .25 + moraleAdj + fame + intel)));
   const rivals = RIVALS[R.mission].map(([name, base, note]) => ({ name, note, score: Math.max(5, Math.min(99, Math.round(base + D.rival + season * 3 + (Math.random() * 12 - 6)))) }));
   const me = { name: `ATÜ KAAN · ${TEAMS[S.team].vehicle}`, score: total, me: true };
   const all = [...rivals, me].sort((a, b) => b.score - a.score || (a.me ? 1 : -1));

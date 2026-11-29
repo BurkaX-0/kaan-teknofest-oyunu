@@ -86,7 +86,7 @@ export function drawCat(x, sx, sy, a) {
 // Konuşan karakterin portresi (diyalog kutusu için)
 export function drawPortrait(cv, o) {
   const x = cv.getContext('2d'), s = cv.width / 64;
-  x.clearRect(0, 0, cv.width, cv.height); x.save(); x.scale(s * 2.1, s * 2.1);
-  drawPerson(x, 15, 108, o, { state: 'idle', t: 0, facing: 1 });
+  x.clearRect(0, 0, cv.width, cv.height); x.save(); x.scale(s * 1.45, s * 1.45);
+  drawPerson(x, 22, 88, { ...o, scale: 1 }, { state: 'idle', t: 0, facing: 1 });
   x.restore();
 }

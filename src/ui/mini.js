@@ -4,7 +4,7 @@ import { drawPerson } from '../render/people.js';
 import { PEOPLE } from '../data/characters.js';
 
 // Zamanlama mini oyunu: işaretçi gidip gelir, yeşil alanda dokun. 3 deneme → kalite 0..3
-export function timing(game, { title, sub, label = 'ŞİMDİ', zone = .2, speed = 1.3, rounds = 3 }) {
+export function timing(game, { title, sub, label = 'ŞİMDİ', zone = .26, speed = .8, rounds = 3 }) {
   return new Promise(res => {
     let hits = 0, round = 0, pos = 0, dir = 1, zoneStart = .2 + Math.random() * .55, raf, last = performance.now(), locked = false;
     const marker = h('i', { style: 'position:absolute;top:-6px;width:4px;height:30px;background:#16140f;border-radius:2px' });
@@ -17,16 +17,19 @@ export function timing(game, { title, sub, label = 'ŞİMDİ', zone = .2, speed 
     const setZone = () => { zoneStart = .1 + Math.random() * (.8 - zone); zoneEl.style.left = zoneStart * 100 + '%'; zoneEl.style.width = zone * 100 + '%'; };
     const draw = () => { dots.textContent = Array.from({ length: rounds }, (_, i) => i < round ? (i < hits ? '●' : '○') : '·').join(' '); };
     setZone(); draw();
-    const tick = now => { const dt = (now - last) / 1000; last = now; if (!locked) { pos += dir * speed * (1 + round * .25) * dt; if (pos > 1) { pos = 1; dir = -1; } if (pos < 0) { pos = 0; dir = 1; } marker.style.left = `calc(${pos * 100}% - 2px)`; } raf = requestAnimationFrame(tick); };
+    const tick = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!locked) { pos += dir * speed * (1 + round * .2) * dt; if (pos > 1) { pos = 1; dir = -1; } if (pos < 0) { pos = 0; dir = 1; } marker.style.left = `calc(${pos * 100}% - 2px)`; } raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     const hit = () => {
       if (locked) return; locked = true;
-      const ok = pos >= zoneStart && pos <= zoneStart + zone; if (ok) { hits++; game.audio.coin(); } else game.audio.bad();
+      marker.style.left = `calc(${pos * 100}% - 2px)`;
+      const ok = pos >= zoneStart - .01 && pos <= zoneStart + zone + .01; if (ok) { hits++; game.audio.coin(); } else game.audio.bad();
       zoneEl.style.background = ok ? '#3f9a5c' : '#c8412f'; round++; draw();
-      setTimeout(() => { if (round >= rounds) { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); removeLayer('event'); res(hits); } else { zoneEl.style.background = '#3f9a5c'; setZone(); locked = false; } }, 450);
+      setTimeout(() => { if (round >= rounds) { cancelAnimationFrame(raf); window.removeEventListener('keydown', key, true); removeLayer('event'); res(hits); } else { zoneEl.style.background = '#3f9a5c'; setZone(); pos = 0; dir = 1; locked = false; } }, 700);
     };
-    const key = e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); hit(); } };
-    btn.addEventListener('click', hit); window.addEventListener('keydown', key);
+    const key = e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) hit(); } };
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); hit(); });
+    btn.addEventListener('keydown', e => e.preventDefault());
+    btn.tabIndex = -1; window.addEventListener('keydown', key, true);
     layer('event', h('div', { class: 'event' }, card));
   });
 }
@@ -68,9 +71,9 @@ export function ufukAlarm(game, item) {
     const btn = h('button', { class: 'btn red', style: 'width:100%;text-align:center;font-size:24px' }, 'HOP! UFUK!');
     const card = h('div', { class: 'card alarm' }, h('div', { class: 'tape' }, 'Alarm'), h('h2', { style: 'font-size:26px' }, `Ufuk ${item} montunun cebine koyuyor`), cv, h('div', { class: 'timer' }, bar), btn, h('p', { style: 'font-size:12px;color:#8a8270;margin:8px 0 0' }, 'Boşluk tuşu da çalışır'));
     layer('event', h('div', { class: 'event' }, card)); game.audio.alarm();
-    const finish = caught => { if (done) return; done = true; cv.stop(); window.removeEventListener('keydown', key); removeLayer('event'); res(caught); };
-    const key = e => { if (e.code === 'Space') { e.preventDefault(); finish(true); } };
-    btn.addEventListener('click', () => finish(true)); window.addEventListener('keydown', key);
+    const finish = caught => { if (done) return; done = true; cv.stop(); window.removeEventListener('keydown', key, true); removeLayer('event'); res(caught); };
+    const key = e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); finish(true); } };
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); finish(true); }); btn.tabIndex = -1; window.addEventListener('keydown', key, true);
     const tick = () => { if (done) return; const p = 1 - (performance.now() - start) / total; bar.style.width = Math.max(0, p * 100) + '%'; if (p <= 0) finish(false); else requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   });

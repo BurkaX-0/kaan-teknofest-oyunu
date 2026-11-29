@@ -7,6 +7,7 @@ import { populate } from './cast.js';
 let t = 0;
 export function enter(game) {
   t = 0; game.audio.setMode('menu');
+  if (game.world.room.id !== 'atolye') game.world.setRoom('atolye');
   populate(game.world, null); game.world.follow = null; game.world.cam.ty = 40;
   render(game);
 }
