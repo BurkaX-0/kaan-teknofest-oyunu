@@ -6,6 +6,8 @@ import { PEOPLE, TEAMS } from '../data/characters.js';
 import { CHAPTERS, TURKHAN_POSTCARDS, ENDINGS } from '../data/story.js';
 import { DIFFICULTY, clamp } from '../core/state.js';
 import { runBeat, coldOpen } from './beats.js';
+import { droneStage } from '../render/drone.js';
+import { LEVEL_CAP, UNLOCKS, FEATURE_CH, ACH } from '../data/progress.js';
 import { settings as openSettings, chapterName } from './menu.js';
 import { weeklyEvent, randomInterrupt } from './events.js';
 
@@ -19,6 +21,11 @@ export const UPG = {
 };
 export const upgCost = (k, lv) => Math.round(UPG[k].base * Math.pow(1.45, lv - 1));
 const D = () => DIFFICULTY[S.difficulty] || DIFFICULTY.normal;
+const cap = () => LEVEL_CAP[Math.min(S.chapter, LEVEL_CAP.length - 1)];
+const CH_NAME = ['Prolog', '1. bölüm', '2. bölüm', '3. bölüm', 'serbest sezon'];
+const locked = f => S.chapter < (FEATURE_CH[f] ?? 0);
+const lockMsg = f => `🔒 ${CH_NAME[FEATURE_CH[f]]}de açılır.`;
+const UPG_FEATURE = { aero: 'aero', battery: 'battery' };
 const chapter = () => CHAPTERS[Math.min(S.chapter, CHAPTERS.length - 1)];
 const fill = t => t.replaceAll('{name}', S.name).replaceAll('{team}', S.team);
 const say = (id, text) => ({ who: PEOPLE[id]?.name || id, role: PEOPLE[id]?.role, look: PEOPLE[id]?.look, text: fill(text) });
@@ -81,13 +88,14 @@ function hud() {
   layer('hud', h('div', { class: 'hud' },
     h('div', { class: 'stats' },
       h('div', { class: 'stat week' }, h('span', { class: 'k' }, chapterName(S).split(' · ')[0]), `${S.week}. hafta`, ap),
-      h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Bütçe'), fmt(S.budget)),
+      h('button', { class: 'stat', title: 'Para nereden gelir?', onclick: () => moneyPanel() }, h('span', { class: 'k' }, 'Bütçe'), fmt(S.budget), h('span', { class: 'k', style: 'color:#e0b21c' }, 'ⓘ')),
       h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Moral'), h('span', { style: `color:${moraleCol}` }, S.morale)),
       h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Parça'), S.parts)),
     h('button', { class: 'iconbtn', 'aria-label': 'Nasıl oynanır', onclick: () => help() }, '?'),
-    h('button', { class: 'iconbtn', 'aria-label': 'Görev ve araç durumu', onclick: () => status() }, '🛸'),
+    h('button', { class: 'iconbtn', 'aria-label': 'Hikâye ve başarımlar', onclick: () => storyPanel() }, '📖'),
+    h('button', { class: 'iconbtn', 'aria-label': 'Araç (hangar)', onclick: () => status() }, '🛸'),
     h('button', { class: 'iconbtn', 'aria-label': 'Menü', onclick: () => pauseMenu() }, '☰')));
-  goalsCard();
+  goalsCard(); storyCard(); checkAch();
   layer('dock', h('div', { class: 'dock' },
     h('button', { class: 'btn ' + (S.ap <= 0 ? 'red flash' : 'ghost'), style: 'background:' + (S.ap <= 0 ? '' : 'rgba(24,22,18,.85)'), onclick: () => endWeek() }, 'Haftayı bitir')));
 }
@@ -139,12 +147,89 @@ function help(first = false, onClose) {
     actions: [{ label: first ? 'Anladım, başlayalım' : 'Kapat', cls: 'red', onClick: onClose }] });
 }
 
+const UPG_INFO = {
+  frame: 'Hız ve dayanıklılık. Kapıya sürtünce daha az hasar.', soft: 'Rüzgâra karşı denge ve hassas kontrol.',
+  aero: 'Sabit kanat: daha az batarya tüketimi, rüzgârda daha kararlı.', battery: 'Daha uzun uçuş süresi.'
+};
+const UPG_STATION = { frame: 'Montaj tezgâhı', soft: 'Yazılım masası', aero: 'Burka\'nın köşesi', battery: 'Parça masası' };
 function status() {
-  G.audio.click(); const ch = chapter(), T = TEAMS[S.team];
-  const row = (k) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #e2dacb"><span>${UPG[k].label}</span><b>Sv. ${S.drone[k]} / 6</b></div>`;
-  panel({ tape: ch.title, title: T.vehicle, sub: `<b>Hedef:</b> ${fill(ch.goal)}<br>${S.chapter < 4 ? `Görev haftası: ${ch.weeks}. hafta sonunda` : ''}`,
-    body: [h('div', { html: Object.keys(UPG).map(row).join('') + `<div style="padding:8px 0;color:#6d6656;font-size:14px">${T.tag}: ${T.desc}<br>XP: ${S.xp} · Instagram: ${S.ig.followers} takipçi</div>` })],
+  G.audio.click(); const T = TEAMS[S.team];
+  const cv = h('canvas', { width: 420, height: 300, style: 'width:100%;max-width:420px;display:block;margin:0 auto;background:#ece6d8;border-radius:8px' });
+  let stop = droneStage(cv, () => S.drone, T.color);
+  const rows = Object.keys(UPG).map(k => {
+    const lv = S.drone[k], c = cap(), lock = UPG_FEATURE[k] && locked(UPG_FEATURE[k]);
+    const dots = Array.from({ length: 6 }, (_, i) => `<i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:2px;background:${i < lv ? T.color : i < c ? '#d8d0bf' : 'transparent'};border:1px solid ${i < c ? '#bdb3a0' : '#e2dacb'}"></i>`).join('');
+    let act;
+    if (lock) act = h('span', { style: 'font-size:13px;color:#8a8270' }, lockMsg(UPG_FEATURE[k]));
+    else if (lv >= 6) act = h('b', { style: 'font-size:13px;color:#3f9a5c' }, 'Tam güç');
+    else if (lv >= c) act = h('span', { style: 'font-size:13px;color:#8a8270' }, `🔒 Sınır Sv. ${c} · sonraki bölümde artar`);
+    else act = h('button', { class: 'btn red', style: 'width:auto;font-size:15px;padding:6px 12px', onclick: () => { stop(); removeLayer('panel'); if (S.room !== 'atolye') return toast('Geliştirme atölyede yapılır. Önce atölyeye dön.', 'warn'); doUpgrade(k); } }, `Geliştir · ${fmt(upgCost(k, lv))}`);
+    return h('div', { style: 'display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid #e2dacb' },
+      h('div', {}, h('b', { style: 'font-family:Barlow Condensed;font-size:19px' }, `${UPG[k].label} · Sv. ${lv}`), h('div', { html: dots, style: 'margin:3px 0' }), h('div', { style: 'font-size:12.5px;color:#6d6656' }, `${UPG_INFO[k]} (${UPG_STATION[k]})`)), act);
+  });
+  panel({ tape: 'Hangar', title: T.vehicle, sub: `${T.tag}. Her geliştirme araçta görünür: kollar kalınlaşır, kanat ve anten çıkar, batarya büyür. Bu bölümde seviye sınırı <b>Sv. ${cap()}</b>. Bir geliştirme para + yedek parça + 1 mesai ister.`,
+    body: [cv, ...rows, h('div', { style: 'font-size:13px;color:#6d6656;margin-top:6px' }, `Yedek parça: ${S.parts} · XP: ${S.xp} · Instagram: ${S.ig.followers}`)],
+    actions: [{ label: 'Kapat', cls: 'ghost', onClick: () => stop() }], onClose: () => stop() });
+}
+
+function moneyPanel() {
+  G.audio.click();
+  const row = (ic, t, d, where, lock) => `<div style="display:grid;grid-template-columns:28px 1fr;gap:2px 8px;padding:7px 0;border-bottom:1px solid #e2dacb;${lock ? 'opacity:.5' : ''}"><span style="font-size:20px">${ic}</span><div><b>${t}</b> <span style="color:#6d6656;font-size:13px">${d}</span><div style="font-size:12.5px;color:#8a8270">📍 ${where}${lock ? ' · ' + lock : ''}</div></div></div>`;
+  panel({ tape: 'Bütçe', title: 'Para nereden gelir?', sub: `Şu an <b>${fmt(S.budget)}</b> var. Para, aracı geliştirmek ve parça almak için harcanır.`,
+    body: [h('div', { html:
+      '<div style="font:700 13px Barlow;letter-spacing:.08em;color:#3f9a5c;margin-top:4px">GELİRLER</div>' +
+      row('🏆', 'Görev ve yarışma ödülleri', 'En büyük kaynak. Uçuş puanına ve sıralamaya göre ₺300–3000.', 'Atölye → uçuş alanı kapısı') +
+      row('📅', 'Dönem bütçesi', 'Her bölüm başında +₺500.', 'Kendiliğinden') +
+      row('💳', 'Üye aidatı', 'Her hafta sonunda +₺100.', 'Kendiliğinden') +
+      row('📜', 'SKS dilekçesi', '₺350–700, şansa bağlı. Bir bölümde 4. dilekçe azar getirir.', 'Kampüs → SKS binası → memur bankosu') +
+      row('📷', 'Vlog ve marka anlaşması', '500 / 1000 / 2000 / 4000 takipçide sponsor parası.', 'Atölye → Ela\'nın köşesi') +
+      row('🔥', 'Ocak nöbeti', '+₺160, ama −10 moral.', 'Atölye → çay ocağı') +
+      row('🤝', 'Sponsor araştırması', '₺500–1000, şansa bağlı. Takipçi arttıkça şans artar.', 'Atölye → başkan masası (Görkem)', locked('sponsor') ? lockMsg('sponsor') : '') +
+      row('🕺', 'Mehmet\'in dansı', '%50 ihtimalle +₺150 bahşiş.', 'Mehmet\'le konuş') +
+      '<div style="font:700 13px Barlow;letter-spacing:.08em;color:#c8412f;margin-top:12px">GİDERLER</div>' +
+      '<div style="font-size:14px;color:#5d5747;line-height:1.5;padding-top:4px">Geliştirmeler · 3D baskı filamenti · çay ve tost · cezalar ve tutanaklar · ve Mehmet\'in Osmo Pocket 4 kumbarası 🎵</div>' })],
     actions: [{ label: 'Kapat', cls: 'ghost' }] });
+}
+
+// ---------- hikâye kartı ve başarımlar ----------
+function storyCard() {
+  const small = G.vw < 900, ch = chapter();
+  if (small) { removeLayer('story'); return; }
+  const open = S.flags.storyOpen ?? true;
+  const items = CHAPTERS.map((c, i) => {
+    const state = i < S.chapter ? 'done' : i === S.chapter ? 'now' : 'lock';
+    return h('li', { class: state }, h('b', {}, c.title.replace(/^(\d\. Bölüm|Prolog): /, '$1 · ')),
+      state === 'now' ? h('span', {}, `${S.week}. hafta / ${c.weeks} · ${S.week > c.weeks ? 'görev seni bekliyor' : 'sıradaki: ' + missionLabel(c.mission)}`) : null);
+  });
+  const got = ACH.filter(a => S.ach?.[a.id]).length;
+  const card = h('div', { class: 'story' + (open ? '' : ' closed') },
+    h('button', { class: 'gh', onclick: () => { S.flags.storyOpen = !open; storyCard(); } }, h('span', {}, 'Hikâye'), h('i', {}, open ? '−' : '+')),
+    open ? h('div', { class: 'gb' }, h('ol', {}, items),
+      h('div', { class: 'row' }, h('button', { class: 'mini', onclick: () => achPanel() }, `🏆 Başarımlar ${got}/${ACH.length}`), h('button', { class: 'mini', onclick: () => unlockPanel() }, '✨ Açılanlar'))) : null);
+  layer('story', card);
+  const hb = document.querySelector('[data-layer=hud]')?.getBoundingClientRect(); if (hb) card.style.top = (hb.bottom + 6) + 'px';
+}
+function storyPanel() {
+  G.audio.click(); const got = ACH.filter(a => S.ach?.[a.id]).length;
+  panel({ tape: 'Hikâye', title: chapter().title, sub: `${S.week}. hafta · ${fill(chapter().goal)}`,
+    body: [h('div', { html: CHAPTERS.map((c, i) => `<div style="padding:6px 0;border-bottom:1px solid #e2dacb;${i > S.chapter ? 'opacity:.45' : ''}">${i < S.chapter ? '✅' : i === S.chapter ? '▶️' : '🔒'} <b>${c.title}</b> <span style="color:#6d6656;font-size:13px">${c.season}</span></div>`).join('') })],
+    actions: [{ label: `🏆 Başarımlar ${got}/${ACH.length}`, onClick: () => achPanel() }, { label: '✨ Bu bölümde açılanlar', onClick: () => unlockPanel() }, { label: 'Kapat', cls: 'ghost' }] });
+}
+function achPanel() {
+  G.audio.click(); S.ach = S.ach || {};
+  const groups = [[0, 'Prolog'], [1, '1. Bölüm'], [2, '2. Bölüm'], [3, '3. Bölüm'], [-1, 'Her zaman']];
+  const html = groups.map(([c, name]) => `<div style="font:700 13px Barlow;letter-spacing:.08em;color:#6d6656;margin:10px 0 4px;text-transform:uppercase">${name}</div>` +
+    ACH.filter(a => a.ch === c).map(a => { const ok = S.ach[a.id]; return `<div style="display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:6px;margin-bottom:4px;background:${ok ? '#fff' : 'transparent'};${ok ? '' : 'opacity:.55'}"><span style="font-size:22px">${ok ? '🏆' : '🔒'}</span><div><b>${a.name}</b><div style="font-size:13px;color:#6d6656">${a.desc}</div></div></div>`; }).join('')).join('');
+  panel({ tape: 'Başarımlar', title: `${ACH.filter(a => S.ach[a.id]).length} / ${ACH.length}`, body: [h('div', { html })], actions: [{ label: 'Kapat', cls: 'ghost' }] });
+}
+function unlockPanel(fresh = false, onClose) {
+  const html = UNLOCKS.map((list, i) => i > Math.min(S.chapter, 4) ? '' : `<div style="font:700 13px Barlow;letter-spacing:.08em;color:${i === S.chapter ? '#c8231f' : '#6d6656'};margin:10px 0 4px;text-transform:uppercase">${CHAPTERS[i]?.title || ''}</div>` + list.map(t => `<div style="padding:3px 0">✨ ${t}</div>`).join('')).join('') +
+    (S.chapter < 4 ? `<div style="font:700 13px Barlow;letter-spacing:.08em;color:#8a8270;margin:12px 0 4px;text-transform:uppercase">Sonraki bölümde</div>` + UNLOCKS[S.chapter + 1].map(t => `<div style="padding:3px 0;opacity:.55">🔒 ${t}</div>`).join('') : '');
+  panel({ tape: fresh ? 'Yeni açıldı!' : 'Açılan özellikler', title: fresh ? CHAPTERS[S.chapter].title : 'Neler açık?', body: [h('div', { html })], actions: [{ label: fresh ? 'Harika, başlayalım' : 'Kapat', cls: fresh ? 'red' : 'ghost', onClick: onClose }], onClose });
+}
+function checkAch() {
+  S.ach = S.ach || {};
+  for (const a of ACH) if (!S.ach[a.id] && a.test(S)) { S.ach[a.id] = Date.now(); setTimeout(() => { toast(`🏆 <b>Başarım:</b> ${a.name}`, 'ok'); G.audio.ok(); }, 300); }
 }
 
 function pauseMenu() {
@@ -164,6 +249,7 @@ async function playIntro() {
   if (S.chapter === 0) { await mehmetDance(G, { seconds: 6, reason: 'Hoş geldin dansı. Bu bir kulüp geleneği.' }); toast('Mehmet\'in hoş geldin dansı: <b>+10 moral</b>', 'ok'); apply({ morale: 10 }); }
   busy = false; G.save(); hud();
   if (S.chapter === 0 && !S.flags.tutorial) { S.flags.tutorial = true; await new Promise(r => help(true, r)); }
+  else if (S.chapter > 0) await new Promise(r => unlockPanel(true, r));
   busy = true; await runBeat(ctx(), `${S.chapter}:1`); busy = false; hud();
 }
 
@@ -241,7 +327,9 @@ function keyboardMove(dt) {
 // ---------- istasyonlar ----------
 function upgradeAction(k) {
   const lv = S.drone[k], cost = upgCost(k, lv), need = lv >= 4 ? 2 : 1;
+  if (UPG_FEATURE[k] && locked(UPG_FEATURE[k])) return { label: `${UPG[k].label} henüz kilitli`, sub: lockMsg(UPG_FEATURE[k]), cls: 'ghost' };
   if (lv >= 6) return { label: `${UPG[k].label} en üst seviyede`, sub: 'Sv. 6 / 6', cls: 'ghost' };
+  if (lv >= cap()) return { label: `${UPG[k].label} bu bölümün sınırında`, sub: `Sv. ${lv} · sınır sonraki bölümde artar`, cls: 'ghost' };
   return { label: `${UPG[k].verb}`, sub: `Sv. ${lv} → ${lv + 1} · ${fmt(cost)} · ${need} parça · 1 mesai`, onClick: () => doUpgrade(k) };
 }
 async function doUpgrade(k) {
@@ -266,19 +354,19 @@ async function doUpgrade(k) {
 function station(id) {
   G.audio.click(); const ch = chapter();
   const P = {
-    montaj: () => panel({ tape: 'Montaj tezgâhı', title: 'Gövde ve montaj', sub: 'Lehim kokusu, karbon tozu ve yarım kalmış bir kahve.', actions: [upgradeAction('frame'), { label: 'Kapat', cls: 'ghost' }] }),
+    montaj: () => panel({ body: [hangarMini()], tape: 'Montaj tezgâhı', title: 'Gövde ve montaj', sub: 'Lehim kokusu, karbon tozu ve yarım kalmış bir kahve.', actions: [upgradeAction('frame'), { label: 'Kapat', cls: 'ghost' }] }),
     yazilim: () => panel({ tape: 'Yazılım masası', title: 'Otopilot', sub: 'İki laptop, biri derliyor, diğeri derlemeyi bekliyor.', actions: [upgradeAction('soft'), { label: 'Kapat', cls: 'ghost' }] }),
     aero: () => panel({ tape: 'Burka\'nın köşesi', title: 'Aerodinamik', sub: 'Tahtada bir kanat profili ve kırmızı kalemle "SKS!!" yazısı.', actions: [upgradeAction('aero'), { label: 'Burka ile konuş', cls: 'ghost', onClick: () => talk(W.get('burka')) }, { label: 'Kapat', cls: 'ghost' }] }),
     ada: () => panel({ tape: 'Parça masası', title: 'Batarya ve parçalar', sub: `Depoda <b>${S.parts}</b> yedek parça var.`, actions: [upgradeAction('battery'), ...(S.coat.length >= 3 ? [{ label: 'Ufuk\'un montunu silkele', sub: 'Bir şeyler şıngırdıyor...', onClick: () => shakeCoat() }] : []), { label: 'Kapat', cls: 'ghost' }] }),
     yazici: () => panel({ tape: '3D yazıcı', title: 'Parça bas', sub: '8 saatlik baskı. Sabah tabla ya parça dolu olur ya spagetti.', actions: [{ label: 'Parça bas', sub: `${fmt(80)} filament · 1 mesai`, onClick: () => printPart() }, { label: 'Kapat', cls: 'ghost' }] }),
     baskan: () => talk(W.get('gorkem')),
-    araba: () => W.get('bahakan') ? talk(W.get('bahakan')) : toast('Bahakan arabanın yanında değil.', ''),
+    araba: () => locked('sanayi') ? toast('Bahakan: "Araba muayeneden çıkınca. ' + lockMsg('sanayi') + '"', 'warn') : W.get('bahakan') ? talk(W.get('bahakan')) : toast('Bahakan arabanın yanında değil.', ''),
     kantin: () => panel({ tape: 'Kantin', title: 'Hüseyin Abi\'nin tezgâhı', sub: 'Tost makinesi 2009\'dan beri kapanmadı.', actions: [
       { label: 'Ekibe tost ısmarla', sub: `${fmt(90)} · +12 moral · haftada 1`, onClick: () => { if (S.flags.tostWk === S.chapter + ':' + S.week) return toast('Hüseyin Abi: "Bu hafta yeterince tost yediniz."', ''); if (S.budget < 90) return toast('Tost parası yok.', 'bad'); S.flags.tostWk = S.chapter + ':' + S.week; toast('Kaşarlı tostlar atölyeye gitti: ' + apply({ budget: -90, morale: 12 }), 'ok'); G.audio.coin(); } },
       { label: 'Kapat', cls: 'ghost' }] }),
     pano: () => readBoard(),
     hurdalik: () => panel({ tape: 'Hurdalık', title: 'Girilmez', sub: 'Tel örgünün arkasında eski kasalar, motorlar ve bir buzdolabı. Bekçi Rıza gece nöbette.', actions: [
-      { label: 'Gece sız', sub: 'Parça bulabilirsin. Bekçi de seni bulabilir. · 1 mesai', onClick: () => junkyard() }, { label: 'Kapat', cls: 'ghost' }] }),
+      locked('hurdalik') ? { label: 'Henüz cesaretin yok', sub: lockMsg('hurdalik'), cls: 'ghost' } : { label: 'Gece sız', sub: 'Parça bulabilirsin. Bekçi de seni bulabilir. · 1 mesai', onClick: () => junkyard() }, { label: 'Kapat', cls: 'ghost' }] }),
     memur: () => panel({ tape: 'SKS', title: 'Memur bankosu', sub: `Nazmi Bey kaşeyi arıyor. Bu bölüm <b>${S.sks.petitions}</b> dilekçe verdin. 4.\'sünde azar yersin.`, actions: [
       { label: 'Ödenek dilekçesi ver', sub: '1 mesai · şansa bağlı', onClick: () => petition() }, { label: 'Kapat', cls: 'ghost' }] }),
     baskanmasa: () => talk(W.get('sksbaskan')),
@@ -291,6 +379,9 @@ function station(id) {
   P[id]?.();
 }
 
+function hangarMini() {
+  return h('button', { class: 'btn ghost', onclick: () => { removeLayer('panel'); status(); } }, '🛸 Aracı hangarda gör', h('small', {}, 'Tüm geliştirmeler ve seviyeler'));
+}
 async function printPart() {
   if (S.budget < 80) return toast('Filament parası yok.', 'bad');
   if (!spend(1)) return;
@@ -352,14 +443,14 @@ async function petition() {
     S.morale = Math.min(S.morale, 5); hud(); G.save(); toast('SKS azarı: <b>moral sıfırlandı</b>.', 'bad'); G.audio.bad();
   } else {
     const p = (.55 - S.sks.petitions * .1 + (S.flags.nazmiFriend ? .12 : 0)) * D().luck;
-    if (Math.random() < p) { const x = 350 + Math.round(Math.random() * 350); toast('Dilekçe onaylandı! ' + apply({ budget: x, morale: -6 }), 'ok'); G.audio.coin(); }
+    if (Math.random() < p) { S.flags.petitionOk = true; const x = 350 + Math.round(Math.random() * 350); toast('Dilekçe onaylandı! ' + apply({ budget: x, morale: -6 }), 'ok'); G.audio.coin(); }
     else { toast('"Ödenek kalmadı." Damga basıldı, kâğıt geri verildi. ' + apply({ morale: -8 }), 'bad'); }
   }
   await afterAction();
 }
 async function junkyard() {
   if (!spend(1)) return;
-  if (Math.random() < (S.flags.rizaTip ? .75 : .6) * D().luck) { toast('Hurdalıktan sağ salim döndün: ' + apply({ parts: 2, xp: 8 }), 'ok'); G.audio.ok(); }
+  if (Math.random() < (S.flags.rizaTip ? .75 : .6) * D().luck) { S.flags.junkOk = true; toast('Hurdalıktan sağ salim döndün: ' + apply({ parts: 2, xp: 8 }), 'ok'); G.audio.ok(); }
   else { toast('Bekçi yakaladı! Tutanak tutuldu: ' + apply({ budget: -250, morale: -12 }), 'bad'); G.audio.alarm(); }
   await afterAction();
 }
@@ -389,12 +480,13 @@ async function talk(a) {
       else { const good = await mehmetDance(G); S.stats.dances++; toast(good ? 'Dans tuttu! ' + apply({ morale: 25, budget: 150 }) : 'Mehmet takla atarken masayı devirdi. ' + apply({ morale: -12, budget: -120 }), good ? 'ok' : 'bad'); }
     }
   } else if (id === 'gorkem') {
-    res = await dialog([{ ...say('gorkem', `${fill(chapter().goal)} Bütçe dar ama elimizden geleni yapacağız.`), choices: [{ label: 'Sponsor arayalım', eff: '1 mesai · şansa bağlı', value: 'sp' }, { label: 'Türkhan\'dan haber var mı?', value: 'tk' }, { label: 'Tamam başkanım', value: null }] }], G);
+    res = await dialog([{ ...say('gorkem', `${fill(chapter().goal)} Bütçe dar ama elimizden geleni yapacağız.`), choices: [locked('sponsor') ? { label: 'Sponsor arayalım', eff: lockMsg('sponsor'), value: 'lock' } : { label: 'Sponsor arayalım', eff: '1 mesai · şansa bağlı', value: 'sp' }, { label: 'Türkhan\'dan haber var mı?', value: 'tk' }, { label: 'Tamam başkanım', value: null }] }], G);
     if (res === 'sp' && spend(1)) {
       if (Math.random() < .35 * D().luck + S.ig.followers / 5000) { const x = 500 + Math.round(Math.random() * 500); await dialog([say('gorkem', `Yerel bir firma ${fmt(x)} destek verdi! Logoları gövdeye gidecek, Burka sürtünme hesabını yapıyor.`)], G); apply({ budget: x, xp: 6 }); }
       else { await dialog([say('gorkem', 'Üç firmayı aradık. Biri "geçen yıl da aramıştınız" dedi. Bu da bir ilerleme sayılır.')], G); apply({ morale: -4 }); }
       busy = false; await afterAction(); return;
     }
+    if (res === 'lock') await dialog([say('gorkem', 'Önce bir sonuç göstermemiz lazım. Firmalar "geçen yıl ne yaptınız" diye soruyor. 2. bölümde tekrar deneriz.')], G);
     if (res === 'tk') await dialog([{ text: TURKHAN_POSTCARDS[Math.floor(Math.random() * TURKHAN_POSTCARDS.length)] }], G);
   } else if (id === 'burka') {
     if (!S.flags.metBurka) { S.flags.metBurka = true; await dialog([say('burka', `Sen ${S.name} olmalısın! Hoş geldin. Kanatla ilgili her şey bende, gövdeyle ilgili her şey de bana sorulmadan yapılıyor.`)], G); }
@@ -423,6 +515,8 @@ async function talk(a) {
       for (const m of [500, 1000, 2000, 4000]) if (before < m && S.ig.followers >= m) { await dialog([say('ela', `${m} takipçiyi geçtik! Bir marka iş birliği teklif etti.`)], G); toast(apply({ budget: m / 2 }), 'ok'); }
       busy = false; await afterAction(); return;
     }
+  } else if (id === 'yigit' && locked('yigit')) {
+    await dialog([say('yigit', 'Konuşmamı en zor güne saklıyorum. O gün gelince hepiniz duyacaksınız. (2. bölümde açılır)')], G);
   } else if (id === 'yigit') {
     const used = S.flags.yigitCh === S.chapter;
     res = await dialog([{ ...say('yigit', used ? 'Konuşmamı bu bölüm yaptım. Ses tellerim dinleniyor.' : 'Ekip toplansın mı? Söyleyeceklerim var.'), choices: used ? [{ label: 'Tamam', value: null }] : [{ label: 'Topla herkesi', eff: 'bölümde 1 kez', value: 'go' }, { label: 'Sonra', value: null }] }], G);
@@ -464,7 +558,8 @@ async function endWeek() {
   }
   await weeklyEvent(G, S, { apply, say });
   const decay = S.morale > 60 ? -6 : -3;
-  S.week++; S.ap = S.apMax; apply({ morale: decay }, true);
+  S.week++; S.ap = S.apMax; apply({ morale: decay, budget: 100 }, true);
+  toast('💳 Üye aidatları geldi: <b>+₺100</b>', 'ok');
   if (S.morale <= 0) { S.ap = Math.max(1, S.apMax - 2); toast('Ekip tükenmiş. Bu hafta sadece 2 mesai var.', 'bad'); }
   const ch = chapter();
   if (S.chapter < CHAPTERS.length && S.week === ch.weeks + 1) await dialog([say('gorkem', `Hazırlık süresi doldu. ${missionLabel(ch.mission)} zamanı! Hazır olunca arka kapıdan uçuş alanına çık.`)], G);
@@ -484,7 +579,7 @@ async function afterMission(r) {
   busy = true;
   if (r.mission === 'practice') { toast(`Antrenman bitti: ${apply({ xp: 8 + Math.round(r.score / 10) })}`, r.crash ? 'bad' : 'ok'); busy = false; await afterAction(); return; }
   if (r.mission === 'ertugrul') {
-    S.flags.ertugrulDone = true;
+    S.flags.ertugrulDone = true; S.flags.ertugrulScore = Math.max(S.flags.ertugrulScore || 0, r.score);
     await dialog([{ who: 'ERTUĞRUL İDA ekibi', role: 'Deniz takımı', text: r.score >= 60 ? 'Tekne rotayı tutturdu! Havuz görevlisi bile alkışladı. Bu iyiliği unutmayacağız.' : 'Tekne biraz şamandıra öptü ama yüzüyor. Yine de sağ olun.' }, say('mehmet', 'Ben de suda dans edebilirim aslında.')], G);
     toast('ERTUĞRUL ekibinin teşekkürü: ' + apply(r.score >= 60 ? { parts: 2, morale: 12, xp: 20 } : { parts: 1, morale: 5, xp: 10 }), 'ok');
     busy = false; G.save(); hud(); return;

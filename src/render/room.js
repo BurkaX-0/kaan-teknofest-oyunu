@@ -1,5 +1,7 @@
 // KAAN atölyesi: yerleşim, statik katman, mobilyalar ve istasyonlar.
 import { Painter, bakeSprite, shade } from './iso.js';
+import { drawDroneModel } from './drone.js';
+import { TEAMS } from '../data/characters.js';
 
 export const ROOM = { W: 9, D: 8, H: 170 };
 export const PAL = {
@@ -105,7 +107,7 @@ export function chair(P, a, b, col = '#2f3e4e') {
 
 export const PROPS = [
   { id: 'montaj', fp: [.15, .15, 1.8, .8], h: 120, station: { stand: [1, 1], label: 'Montaj tezgâhı' },
-    draw: P => { P.floorShadow(.15, .15, 1.8, .8); P.desk(.15, .15, 1.8, .8, 46, PAL.ply); drone(P, .85, .55, 46); P.box(1.45, .3, 46, .35, .3, 9, '#3a3d40'); P.box(1.52, .35, 55, .08, .08, 3, PAL.red); P.box(1.75, .6, 46, .12, .1, 8, '#9b2d1c'); } },
+    draw: P => { P.floorShadow(.15, .15, 1.8, .8); P.desk(.15, .15, 1.8, .8, 46, PAL.ply); P.box(1.45, .3, 46, .35, .3, 9, '#3a3d40'); P.box(1.52, .35, 55, .08, .08, 3, PAL.red); P.box(1.75, .6, 46, .12, .1, 8, '#9b2d1c'); } },
   { id: 'yazilim', fp: [2.15, .15, 1.7, .75], h: 70, station: { stand: [3, 1], label: 'Yazılım masası' },
     draw: P => { P.floorShadow(2.15, .15, 1.7, .75); P.desk(2.15, .15, 1.7, .75, 46, PAL.ply); laptop(P, 2.35, .25, 46); laptop(P, 3.1, .25, 46, '#7bd389'); P.box(2.95, .65, 46, .1, .1, 8, '#9b2d1c'); } },
   { id: 'yazici', fp: [4.1, .15, .85, .8], h: 120, station: { stand: [4, 1], label: '3D yazıcı' },
@@ -134,7 +136,7 @@ export const PROPS = [
 ];
 
 export const MARKERS = [
-  { id: 'montaj', icon: '🔧', label: 'Gövde', at: [1.05, .55, 78] },
+  { id: 'montaj', icon: '🔧', label: 'Gövde', at: [.5, .3, 112] },
   { id: 'yazilim', icon: '💻', label: 'Otopilot', at: [3, .5, 82] },
   { id: 'yazici', icon: '🖨️', label: 'Parça bas', at: [4.5, .55, 120] },
   { id: 'baskan', icon: '📋', label: 'Başkan', at: [6.1, .55, 84] },
@@ -169,8 +171,14 @@ export function bakeRoom(room, zoom, dpr, assets) {
   return { props: sprites, stat: st };
 }
 
-function animAtolye(P, id, t) {
+function animAtolye(P, id, t, world) {
   const x = P.x;
+  if (id === 'montaj') {
+    const st = world?.g?.state, c = P.I(.95, .55, 46);
+    x.save(); x.translate(c[0], c[1]); x.scale(.55, .55);
+    drawDroneModel(new Painter(x, 0, 0), 0, 0, 20, st?.drone || { frame: 1, soft: 1, aero: 1, battery: 1 }, TEAMS[st?.team]?.color || '#2f5f9e', t);
+    x.restore();
+  }
   if (id === 'yazici') { const p = P.I(4.85, .9, 96); x.fillStyle = Math.sin(t * 5) > 0 ? '#7bff8a' : '#2a5'; x.fillRect(p[0] - 3, p[1], 3, 2); const n = P.I(4.5 + Math.sin(t * 2.3) * .2, .55, 66); x.fillStyle = '#ddd'; x.fillRect(n[0] - 3, n[1], 6, 3); }
   if (id === 'cay') { x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5; for (let k = 0; k < 2; k++) { const p = P.I(8.42, 4.42, 58), o = ((t * 18 + k * 12) % 24); x.beginPath(); x.moveTo(p[0] + k * 3, p[1] - o); x.quadraticCurveTo(p[0] + 4 + k * 3, p[1] - o - 5, p[0] + k * 3, p[1] - o - 10); x.stroke(); } }
   if (id === 'yazilim') { const p = P.I(2.4, .25, 62); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(p[0] + 2, p[1] + 2 + ((t * 8) | 0) % 8, 10, 1); }

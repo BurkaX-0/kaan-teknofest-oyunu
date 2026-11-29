@@ -39,7 +39,7 @@ export function panel({ title, sub, tape, body = [], actions = [], onClose, dism
     })));
   const s = h('div', { class: 'scrim', onclick: e => { if (dismiss && e.target === s) close(); } }, box);
   layer('panel', s);
-  setTimeout(() => box.querySelector('input,button')?.focus(), 30);
+  setTimeout(() => { box.querySelector('input,button')?.focus({ preventScroll: true }); box.scrollTop = 0; }, 30);
   return { close, el: box };
 }
 

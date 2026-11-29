@@ -112,7 +112,7 @@ export class World {
     const P = new Painter(ctx, 0, 0);
     if (this.highlight) this.drawHighlight(ctx, this.highlight);
     for (const it of this.sorted()) {
-      if (it.kind === 'prop') { const sp = it.p.sprite; ctx.drawImage(sp.cv, sp.x, sp.y, sp.w, sp.h); this.room.anim?.(P, it.p.id, this.time); }
+      if (it.kind === 'prop') { const sp = it.p.sprite; ctx.drawImage(sp.cv, sp.x, sp.y, sp.w, sp.h); this.room.anim?.(P, it.p.id, this.time, this); }
       else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); a.kind === 'cat' ? drawCat(ctx, wx, wy, a.anim) : drawPerson(ctx, wx, wy, a.look, a.anim); }
     }
     for (const f of this.fx) f.draw(ctx, f);

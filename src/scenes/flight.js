@@ -237,6 +237,8 @@ function drawDrone(ctx, x, y, k) {
     ctx.fillStyle = '#e8e4d8'; ctx.beginPath(); ctx.moveTo(-s, -s * .1); ctx.lineTo(s, -s * .1); ctx.lineTo(s * .7, s * .3); ctx.lineTo(-s * .7, s * .3); ctx.fill(); ctx.fillStyle = '#c8231f'; ctx.fillRect(-s, -s * .1, s * 2, s * .12);
     ctx.fillStyle = '#2c2f33'; ctx.fillRect(-s * .35, -s * .55, s * .7, s * .45); ctx.fillStyle = '#9fd0ff'; ctx.fillRect(-s * .25, -s * .48, s * .5, s * .14); ctx.restore(); return; }
   ctx.save(); ctx.translate(x, y); ctx.rotate(st.roll);
+  const A = S.drone.aero; if (A >= 2) { const sp = s * [0, 1.1, 2, 2.2, 2.3, 2.7][A - 1]; ctx.fillStyle = '#d6d1c4'; ctx.fillRect(-sp, -s * .05, sp * 2, s * .14); ctx.fillStyle = col; if (A >= 6) ctx.fillRect(-sp, -s * .05, sp * 2, s * .04); if (A >= 4) { ctx.fillStyle = col; ctx.fillRect(-sp, -s * .3, s * .08, s * .3); ctx.fillRect(sp - s * .08, -s * .3, s * .08, s * .3); } }
+  if (S.drone.soft >= 3) { ctx.strokeStyle = '#222'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-s * .2, -s * .45); ctx.lineTo(-s * .35, -s * 1.1); ctx.stroke(); ctx.fillStyle = '#c8231f'; ctx.beginPath(); ctx.arc(-s * .35, -s * 1.1, 2, 0, 7); ctx.fill(); }
   ctx.strokeStyle = '#2a2d31'; ctx.lineWidth = s * .12; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-s * 1.3, -s * .1); ctx.lineTo(s * 1.3, -s * .1); ctx.stroke();
   for (const sx of [-1.3, 1.3]) { ctx.fillStyle = '#3a3d42'; ctx.fillRect(sx * s - s * .12, -s * .35, s * .24, s * .3); ctx.fillStyle = 'rgba(30,30,30,.28)'; ctx.beginPath(); ctx.ellipse(sx * s, -s * .4, s * .75, s * .14, 0, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(sx * s, -s * .4, s * .75 * Math.abs(Math.sin(st.t * 40)), s * .1, 0, 0, 7); ctx.stroke(); }

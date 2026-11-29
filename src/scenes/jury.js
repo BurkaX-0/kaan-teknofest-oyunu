@@ -41,6 +41,7 @@ function ask() {
 
 function results() {
   const D = DIFFICULTY[S.difficulty] || DIFFICULTY.normal, season = S.flags.season || 0;
+  if (R.ok === R.qs.length) S.flags.quizPerfect = true;
   const lv = Object.values(S.drone).reduce((a, b) => a + b, 0);
   const design = Math.round((lv - 4) / 20 * 100), quiz = Math.round(R.ok / R.qs.length * 100);
   const moraleAdj = Math.round((S.morale - 50) / 10), fame = Math.min(3, Math.floor(S.ig.followers / 800));
