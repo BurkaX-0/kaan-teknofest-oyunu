@@ -32,7 +32,7 @@ export function timing(game, { title, sub, label = 'ŞİMDİ', zone = .2, speed 
 }
 
 // Büyük karakter animasyonlu tam ekran kart (dans, azar, vs.)
-function stageCanvas(look, state, scale = 2.2) {
+function stageCanvas(look, state, scale = 3) {
   const cv = h('canvas', { width: 360, height: 360 }); const x = cv.getContext('2d'); let t = 0, raf, last = performance.now();
   const loop = now => { t += (now - last) / 1000; last = now; x.clearRect(0, 0, 360, 360); x.save(); x.scale(scale, scale);
     x.fillStyle = 'rgba(224,178,28,.25)'; x.beginPath(); x.ellipse(180 / scale, 330 / scale, 50, 10, 0, 0, 7); x.fill();
@@ -87,5 +87,21 @@ export function yusufReels(game) {
     const left = h('b', {}, 4);
     layer('event', h('div', { class: 'event' }, h('div', { class: 'card' }, h('div', { class: 'tape' }, 'Dikkat dağıldı'), h('h2', { style: 'font-size:24px' }, 'Yusuf reels kaydırıyor'), feed, h('p', { style: 'margin:0;color:#6d6656' }, 'Herkes ekrana kilitlendi. ', left, ' sn'))));
     let s = 4; const cd = setInterval(() => { s--; left.textContent = s; if (s <= 0) { clearInterval(cd); clearInterval(iv); removeLayer('event'); res(); } }, 1000);
+  });
+}
+
+// SKS denetimi: süre bitmeden yasak eşyaları sakla
+export function hideItems(game, { title, sub, items, seconds = 6 }) {
+  return new Promise(res => {
+    let hidden = 0, done = false; const left = h('b', {}, seconds);
+    const area = h('div', { style: 'position:relative;height:200px;background:#e6dfd0;border-radius:10px;margin:10px 0;overflow:hidden' });
+    items.forEach(it => {
+      const b = h('button', { style: `position:absolute;left:${8 + Math.random() * 70}%;top:${8 + Math.random() * 70}%;font-size:34px;background:none;border:0;cursor:pointer;transition:transform .15s`, 'aria-label': it[1] }, it[0]);
+      b.addEventListener('click', () => { if (done || b.dataset.h) return; b.dataset.h = 1; hidden++; b.style.transform = 'scale(0)'; game.audio.coin(); if (hidden === items.length) end(); });
+      area.append(b);
+    });
+    const end = () => { if (done) return; done = true; clearInterval(iv); removeLayer('event'); res(hidden); };
+    layer('event', h('div', { class: 'event' }, h('div', { class: 'card alarm' }, h('div', { class: 'tape' }, 'Denetim'), h('h2', { style: 'font-size:24px' }, title), h('p', { style: 'margin:4px 0 0;color:#5d5747' }, sub), area, h('p', { style: 'margin:0;color:#6d6656' }, 'Kalan: ', left, ' sn'))));
+    game.audio.alarm(); let s = seconds; const iv = setInterval(() => { s--; left.textContent = s; if (s <= 0) end(); }, 1000);
   });
 }

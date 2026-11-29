@@ -1,5 +1,5 @@
 // Atölye dünyası: kamera, derinlik sıralı çizim, yürüme ızgarası, karakterler.
-import { bakeRoom, ROOM, PROPS, blockedGrid } from './room.js';
+import { bakeRoom, ROOM, PROPS, blockedGrid, MARKERS } from './room.js';
 import { drawPerson, drawCat } from './people.js';
 import { Painter } from './iso.js';
 
@@ -103,6 +103,7 @@ export class World {
   draw(ctx) {
     const { dpr, vw, vh } = this.g, z = this.zoom;
     ctx.setTransform(dpr * z, 0, 0, dpr * z, (vw / 2 - this.cam.x * z) * dpr, (vh / 2 - this.cam.y * z) * dpr);
+    this.drawBackdrop(ctx);
     const s = this.baked.stat; ctx.drawImage(s.cv, s.x, s.y, s.w, s.h);
     const P = new Painter(ctx, 0, 0);
     if (this.highlight) this.drawHighlight(ctx, this.highlight);
@@ -111,7 +112,42 @@ export class World {
       else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); a.kind === 'cat' ? drawCat(ctx, wx, wy, a.anim) : drawPerson(ctx, wx, wy, a.look, a.anim); if (a.bubble) this.drawBubble(ctx, wx, wy - (a.kind === 'cat' ? 30 : 92 * (a.look?.scale || 1)), a.bubble); }
     }
     for (const f of this.fx) f.draw(ctx, f);
+    if (this.showMarkers) this.drawMarkers(ctx);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  drawBackdrop(ctx) {
+    // odanın çevresi: teknik çizim kâğıdı hissi
+    const [x0, y0] = this.toWorld(0, 0), [x1, y1] = this.toWorld(this.g.vw, this.g.vh);
+    ctx.fillStyle = '#1a1813'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = 'rgba(224,178,28,.05)'; ctx.lineWidth = 1 / this.zoom; ctx.beginPath();
+    for (let gx = Math.floor(x0 / 32) * 32; gx < x1; gx += 32) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
+    for (let gy = Math.floor(y0 / 32) * 32; gy < y1; gy += 32) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(224,178,28,.09)'; ctx.beginPath();
+    for (let gx = Math.floor(x0 / 160) * 160; gx < x1; gx += 160) { ctx.moveTo(gx, y0); ctx.lineTo(gx, y1); }
+    for (let gy = Math.floor(y0 / 160) * 160; gy < y1; gy += 160) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
+    ctx.stroke();
+    ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = 'rgba(224,178,28,.22)';
+    ctx.fillText('KAAN TEKNOLOJİ KULÜBÜ · ATÖLYE PLANI · ÖLÇEK 1:50', -270, 300);
+    ctx.fillText('ADANA', 250, -170);
+    const g = ctx.createRadialGradient(16, 60, 200, 16, 60, 700); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  drawMarkers(ctx) {
+    const small = this.g.vw < 700;
+    for (const m of MARKERS) {
+      const [wx, wy] = this.tileToWorld(...m.at), goal = this.goals?.has(m.id), near = this.near === m.id;
+      const bob = goal ? Math.sin(this.time * 4) * 2.5 : 0, y = wy + bob;
+      ctx.font = '600 11px Barlow, sans-serif';
+      const label = (small && !near && !goal) ? '' : m.label;
+      const w = 22 + (label ? ctx.measureText(label).width + 6 : 0), hgt = 20;
+      ctx.fillStyle = near ? 'rgba(243,239,230,.98)' : goal ? 'rgba(224,178,28,.95)' : 'rgba(24,22,18,.78)';
+      ctx.beginPath(); ctx.roundRect(wx - w / 2, y - hgt, w, hgt, 10); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(wx - 4, y); ctx.lineTo(wx, y + 5); ctx.lineTo(wx + 4, y); ctx.fill();
+      ctx.font = '12px sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(m.icon, wx - w / 2 + 5, y - hgt / 2 + 1);
+      if (label) { ctx.font = '600 11px Barlow, sans-serif'; ctx.fillStyle = near || goal ? '#16140f' : '#f3efe6'; ctx.fillText(label, wx - w / 2 + 22, y - hgt / 2 + 1); }
+      ctx.textBaseline = 'alphabetic';
+    }
   }
   drawHighlight(ctx, [i, j]) {
     const P = new Painter(ctx, 0, 0), I = P.I.bind(P), pulse = .35 + Math.sin(this.time * 6) * .15;

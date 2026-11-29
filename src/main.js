@@ -49,6 +49,8 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerup', e => { if (down && !down.drag) game.scene?.pointer?.(game, e.clientX, e.clientY, e); down = null; });
 canvas.addEventListener('pointercancel', () => { down = null; });
 window.addEventListener('keydown', e => game.scene?.key?.(game, e));
+window.addEventListener('keyup', e => game.scene?.keyup?.(game, e));
+window.addEventListener('blur', () => game.scene?.keyup?.(game, null));
 
 // Oyun süresi ve otomatik kayıt
 setInterval(() => { if (game.state && !document.hidden) { game.state.playMs += 15000; game.save(); } }, 15000);

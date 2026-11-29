@@ -1,6 +1,6 @@
 // Haftalık olaylar ve iş sırasında araya giren karakter olayları
 import { dialog, toast } from '../ui/ui.js';
-import { ufukAlarm, yusufReels } from '../ui/mini.js';
+import { ufukAlarm, yusufReels, hideItems } from '../ui/mini.js';
 import { DIFFICULTY } from '../core/state.js';
 import { TURKHAN_POSTCARDS } from '../data/story.js';
 
@@ -27,6 +27,14 @@ export const WEEKLY = [
 
 export async function weeklyEvent(G, S, { apply, say }) {
   const D = DIFFICULTY[S.difficulty] || DIFFICULTY.normal;
+  if (S.chapter >= 1 && Math.random() < .14 * D.events) {
+    await dialog([{ who: 'SKS denetçisi', role: 'Kapıda, elinde dosya', text: 'Rutin denetim! Atölyede yemek, ısıtıcı ve izinsiz kablo yasak. Ben dosyamı açana kadar...' }], G);
+    const items = [['🌯', 'dürüm'], ['🥤', 'şalgam'], ['🔥', 'ısıtıcı'], ['🍉', 'karpuz'], ['🔌', 'uzatma kablosu']];
+    const n = await hideItems(G, { title: 'Yasak eşyaları sakla!', sub: 'Hepsine dokunup sakla. Denetçi dosyasını açıyor.', items, seconds: 6 });
+    if (n === items.length) toast('Denetçi hiçbir şey bulamadı. "Ne kadar düzenli bir atölye!" ' + apply({ morale: 8 }), 'ok');
+    else toast(`Denetçi ${items.length - n} yasak eşya buldu. Tutanak: ` + apply({ budget: -60 * (items.length - n), morale: -6 }), 'bad');
+    return;
+  }
   if (Math.random() > .75 * D.events) return;
   const seen = S.flags.seenEv || []; let pool = WEEKLY.map((e, i) => i).filter(i => !seen.includes(i));
   if (!pool.length) { S.flags.seenEv = []; pool = WEEKLY.map((e, i) => i); }

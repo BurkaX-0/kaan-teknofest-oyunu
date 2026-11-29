@@ -5,11 +5,11 @@ import { populate } from './cast.js';
 import { PEOPLE, TEAMS } from '../data/characters.js';
 import { CHAPTERS, TURKHAN_POSTCARDS, ENDINGS } from '../data/story.js';
 import { DIFFICULTY, clamp } from '../core/state.js';
-import { DOORS } from '../render/room.js';
+import { DOORS, PROPS } from '../render/room.js';
 import { settings as openSettings, chapterName } from './menu.js';
 import { weeklyEvent, randomInterrupt } from './events.js';
 
-let G, S, W, busy = false;
+let G, S, W, busy = false, keys = {}, kbMove = false, nearId = null, usedKeys = false;
 
 export const UPG = {
   frame: { label: 'Gövde', base: 420, verb: 'Gövdeyi güçlendir', mini: { title: 'Lehim', sub: 'İşaretçi yeşil alandayken lehimle.', label: 'LEHİMLE' } },
@@ -26,12 +26,12 @@ const say = (id, text) => ({ who: PEOPLE[id]?.name || id, role: PEOPLE[id]?.role
 export function enter(game, params = {}) {
   G = game; S = game.state; W = game.world; busy = false;
   game.audio.setMode('atolye');
-  populate(W, S); W.cam.ty = 52;
+  populate(W, S); W.cam.ty = 52; W.showMarkers = true; keys = {};
   hud();
   if (params.result) afterMission(params.result);
   else if (!S.flags['intro' + S.chapter] && S.chapter < CHAPTERS.length) setTimeout(() => playIntro(), 400);
 }
-export function exit() { W.follow = null; W.highlight = null; }
+export function exit() { W.follow = null; W.highlight = null; W.showMarkers = false; W.goals = null; W.near = null; keys = {}; }
 
 // ---------- etkiler ----------
 export function apply(eff, quiet = false) {
@@ -66,10 +66,58 @@ function hud() {
       h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Bütçe'), fmt(S.budget)),
       h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Moral'), h('span', { style: `color:${moraleCol}` }, S.morale)),
       h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Parça'), S.parts)),
+    h('button', { class: 'iconbtn', 'aria-label': 'Nasıl oynanır', onclick: () => help() }, '?'),
     h('button', { class: 'iconbtn', 'aria-label': 'Görev ve araç durumu', onclick: () => status() }, '🛸'),
     h('button', { class: 'iconbtn', 'aria-label': 'Menü', onclick: () => pauseMenu() }, '☰')));
+  goalsCard();
   layer('dock', h('div', { class: 'dock' },
     h('button', { class: 'btn ' + (S.ap <= 0 ? 'red flash' : 'ghost'), style: 'background:' + (S.ap <= 0 ? '' : 'rgba(24,22,18,.85)'), onclick: () => endWeek() }, 'Haftayı bitir')));
+}
+
+// ---------- hedefler ----------
+function objectives() {
+  const ch = chapter(), f = S.flags, L = [];
+  if (S.chapter === 0) {
+    L.push({ t: 'Burka ile tanış', sub: 'aerodinamik köşesi', done: !!f.metBurka, ids: ['aero'] });
+    L.push({ t: '3D yazıcıda yedek parça bas', done: !!f.printed, ids: ['yazici'] });
+    L.push({ t: 'Montajda gövdeyi bir seviye yükselt', done: S.drone.frame > 1, ids: ['montaj'] });
+    L.push({ t: 'Uçuş alanından ilk test uçuşuna çık', sub: 'arka kapı', done: false, ids: ['ucus'] });
+    return L;
+  }
+  const ready = S.week > ch.weeks;
+  L.push(ready ? { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: 'uçuş alanı kapısı', ids: ['ucus'], hot: true } : { t: `${missionLabel(ch.mission)}`, sub: `${ch.weeks - S.week + 1} hafta sonra`, ids: [] });
+  const costs = Object.keys(UPG).filter(k => S.drone[k] < 6).map(k => upgCost(k, S.drone[k])), minCost = costs.length ? Math.min(...costs) : 1e9;
+  if (S.ap === 0) L.push({ t: 'Mesai bitti', sub: 'Haftayı bitir düğmesine bas', ids: [], hot: true });
+  if (S.morale < 35) L.push({ t: 'Moral düşük', sub: 'çay demle, Mehmet\'e dans ettir, Yiğit\'le konuş', ids: ['cay'] });
+  if (S.parts < 1) L.push({ t: 'Yedek parça yok', sub: '3D yazıcı, Bahakan ile sanayi ya da hurdalık', ids: ['yazici', 'cikis'] });
+  if (S.budget < minCost) L.push({ t: 'Para lazım', sub: 'Görkem ile sponsor, Ela ile vlog, SKS dilekçesi', ids: ['baskan', 'ela', 'cikis'] });
+  if (S.budget >= minCost && S.parts >= 1 && S.ap > 0) L.push({ t: 'Aracı geliştir', sub: 'gövde, otopilot, aerodinamik ya da batarya', ids: ['montaj', 'yazilim', 'aero', 'ada'] });
+  return L;
+}
+function goalsCard() {
+  const L = objectives(); W.goals = new Set(L.filter(x => !x.done).flatMap(x => x.ids));
+  const open = S.flags.goalsOpen ?? (G.vw > 700);
+  const card = h('div', { class: 'goals' + (open ? '' : ' closed') },
+    h('button', { class: 'gh', 'aria-expanded': String(open), onclick: () => { S.flags.goalsOpen = !open; goalsCard(); } }, h('span', {}, chapter().title), h('i', {}, open ? '−' : '+')),
+    open ? h('div', { class: 'gb' }, h('p', { class: 'gg' }, fill(chapter().goal)),
+      h('ul', {}, L.map(x => h('li', { class: (x.done ? 'done' : '') + (x.hot ? ' hot' : '') }, h('b', {}, x.t), x.sub ? h('span', {}, x.sub) : null)))) : null);
+  layer('goals', card);
+  const hb = document.querySelector('[data-layer=hud]')?.getBoundingClientRect(); if (hb) card.style.top = (hb.bottom + 6) + 'px';
+}
+
+function help(first = false) {
+  G.audio.click();
+  panel({ tape: first ? 'İlk gün rehberi' : 'Nasıl oynanır', title: 'Atölyede ne yapılır?',
+    sub: 'Her hafta <b>4 mesain</b> var. Mesaini harcayarak aracını geliştir, para ve parça bul, ekibin moralini koru. Bölüm sonunda uçuş görevine çık.',
+    body: [h('div', { html: `<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px;line-height:1.35">
+      <b>Tıkla / dokun</b><span>Yere tıklayınca yürürsün. Masaya, kapıya ya da birine tıklayınca oraya gidip etkileşirsin.</span>
+      <b>WASD / oklar</b><span>Klavyeyle yürü.</span>
+      <b>E / Enter</b><span>Yanındaki masayı, kapıyı ya da kişiyi kullan.</span>
+      <b>B</b><span>Haftayı bitir.</span>
+      <b>G · H · Esc</b><span>Araç durumu · bu yardım · menü</span>
+      <b>Sürükle</b><span>Telefonda odayı kaydır.</span></div>
+      <p style="margin:12px 0 0;font-size:14px;color:#5d5747">Masaların üstündeki etiketler ne işe yaradıklarını gösterir. <b style="background:#e0b21c;padding:0 4px">Sarı</b> olanlar şu anki hedefinle ilgili. Soldaki kart da sıradaki adımı söyler.</p>` })],
+    actions: [{ label: first ? 'Anladım, başlayalım' : 'Kapat', cls: 'red' }] });
 }
 
 function status() {
@@ -89,19 +137,28 @@ function pauseMenu() {
 
 // ---------- hikâye ----------
 async function playIntro() {
-  if (busy) return; busy = true;
+  if (busy || G.sceneName !== 'workshop') return; busy = true;
   const ch = chapter();
   await dialog([{ text: `<b style="font-family:Barlow Condensed;font-size:26px">${ch.title}</b><br><span style="color:#6d6656">${ch.season}</span>` }, ...ch.intro.map(([id, t]) => say(id, t))], G);
   S.flags['intro' + S.chapter] = true;
   if (S.chapter === 0) { await mehmetDance(G, { seconds: 6, reason: 'Hoş geldin dansı. Bu bir kulüp geleneği.' }); toast('Mehmet\'in hoş geldin dansı: <b>+10 moral</b>', 'ok'); apply({ morale: 10 }); }
-  busy = false; G.save();
-  toast(`<b>Hedef:</b> ${fill(ch.goal)}`, 'warn');
+  busy = false; G.save(); hud();
+  if (S.chapter === 0 && !S.flags.tutorial) { S.flags.tutorial = true; help(true); }
 }
 
 // ---------- girdi ----------
+let logoTaps = 0, logoT = 0, typed = '';
+function logoHit(sx, sy) { const [wx, wy] = W.toWorld(sx, sy), [lx, ly] = W.tileToWorld(2.2, 0, 160); return wx > lx && wx < lx + 104 && wy > ly && wy < ly + 66 + 104 * .5; }
+function devRoom() {
+  G.audio.ok(); S.flags.devRoom = true;
+  panel({ tape: 'Gizli oda bulundu', title: 'Geliştirici masası', sub: 'Logonun arkasında küçük bir kapı vardı. İçeride bir masa, soğumuş bir çay ve bir not.',
+    body: [h('div', { html: '<p style="margin:0 0 8px">"Bu oyunu KAAN Teknoloji Kulübü\'nde gece 3\'e kadar lehim yapan, çay demleyen, dans eden ve pes etmeyen herkes için yaptım."</p><p style="margin:0;text-align:right"><b>— Ahmet Burka Karakış</b></p><p style="margin:10px 0 0;font-size:13px;color:#6d6656">Masada unutulmuş bir zarf vardı: +₺77, +1 parça.</p>' })],
+    actions: [{ label: 'Zarfı al ve çık', cls: 'red', onClick: () => { if (!S.flags.devEnvelope) { S.flags.devEnvelope = true; toast(apply({ budget: 77, parts: 1 }), 'ok'); } } }] });
+}
 export function pointer(game, sx, sy) {
   if (busy || hasLayer('panel') || hasLayer('dialog') || hasLayer('event')) return;
   game.audio.init();
+  if (logoHit(sx, sy)) { const now = performance.now(); logoTaps = now - logoT < 800 ? logoTaps + 1 : 1; logoT = now; if (logoTaps >= 7) { logoTaps = 0; return devRoom(); } return; }
   const hit = W.pick(sx, sy), pl = W.get('player'); if (!hit || !pl) return;
   if (hit.type === 'floor') { if (W.walkTo(pl, hit.tile)) W.highlight = hit.tile; return; }
   if (hit.type === 'prop') return goThen(hit.prop.station.stand, () => station(hit.prop.id));
@@ -119,8 +176,45 @@ function goThen(tile, fn) {
   if (Math.floor(pl.x) === tile[0] && Math.floor(pl.y) === tile[1]) { W.highlight = null; fn(); return; }
   if (!W.walkTo(pl, tile, () => { W.highlight = null; fn(); })) toast('Oraya yürünemiyor.', 'warn');
 }
+const MOVE = { KeyW: [-1, -1], ArrowUp: [-1, -1], KeyS: [1, 1], ArrowDown: [1, 1], KeyA: [-1, 1], ArrowLeft: [-1, 1], KeyD: [1, -1], ArrowRight: [1, -1] };
+const blocked = () => busy || hasLayer('panel') || hasLayer('dialog') || hasLayer('event');
 export function key(game, e) {
-  if (e.key === 'Escape' && !hasLayer('panel')) pauseMenu();
+  if (e.target?.tagName === 'INPUT') return;
+  if (e.key && e.key.length === 1) { typed = (typed + e.key.toLocaleUpperCase('tr')).slice(-6); if (typed === 'MEHMET') { const m = W.get('mehmet'); S.flags.mehmetMode = !S.flags.mehmetMode; toast(S.flags.mehmetMode ? '🕺 <b>Mehmet modu</b> açıldı. Durdurmak için tekrar MEHMET yaz.' : 'Mehmet modu kapandı. Mehmet yoruldu.', 'ok'); typed = ''; } }
+  if (MOVE[e.code]) { keys[e.code] = true; usedKeys = true; e.preventDefault(); return; }
+  if (blocked()) return;
+  if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); interact(); }
+  else if (e.code === 'Escape') pauseMenu();
+  else if (e.code === 'KeyB') endWeek();
+  else if (e.code === 'KeyG') status();
+  else if (e.code === 'KeyH' || e.key === '?') help();
+}
+export function keyup(game, e) { if (!e) keys = {}; else delete keys[e.code]; }
+
+// yakındaki etkileşilebilir şey
+function nearest() {
+  const pl = W.get('player'); if (!pl) return null; let best = null, bd = 1e9;
+  for (const p of PROPS) { if (!p.station) continue; const [a, b, w, d] = p.fp; const dx = Math.max(a - pl.x, 0, pl.x - (a + w)), dy = Math.max(b - pl.y, 0, pl.y - (b + d)), dd = Math.hypot(dx, dy); if (dd < .8 && dd < bd) { bd = dd; best = { kind: 'prop', id: p.id, label: p.station.label }; } }
+  for (const [id, D0] of Object.entries(DOORS)) { const dd = Math.hypot(pl.x - (D0.stand[0] + .5), pl.y - (D0.stand[1] + .5)); if (dd < .9 && dd < bd) { bd = dd; best = { kind: 'door', id, label: D0.label }; } }
+  for (const a of W.actors) { if (a === pl) continue; const dd = Math.hypot(pl.x - a.x, pl.y - a.y); if (dd < 1.3 && dd < bd) { bd = dd; best = { kind: 'actor', id: a.id, label: a.name, a }; } }
+  return best;
+}
+function interact() {
+  const n = nearest(); if (!n) return toast('Yakında kullanılacak bir şey yok. Bir masaya yaklaş.', '');
+  if (n.kind === 'prop') station(n.id); else if (n.kind === 'door') door(n.id); else { n.a.path = []; n.a.wait = 8; talk(n.a); }
+}
+function keyboardMove(dt) {
+  const pl = W.get('player'); if (!pl) return;
+  let dx = 0, dy = 0; for (const c in keys) if (MOVE[c]) { dx += MOVE[c][0]; dy += MOVE[c][1]; }
+  const m = Math.hypot(dx, dy);
+  if (!m || blocked()) { if (kbMove) { kbMove = false; pl.anim.state = 'idle'; } return; }
+  pl.path = []; pl.onArrive = null; W.highlight = null; W.manual = false; kbMove = true;
+  const sp = pl.speed * dt / m; dx *= sp; dy *= sp;
+  const ok = (x, y) => W.walkable(Math.floor(x), Math.floor(y));
+  const r = .22;
+  if (ok(pl.x + dx + Math.sign(dx) * r, pl.y) && ok(pl.x + dx + Math.sign(dx) * r, pl.y + r * .8) && ok(pl.x + dx + Math.sign(dx) * r, pl.y - r * .8)) pl.x += dx;
+  if (ok(pl.x, pl.y + dy + Math.sign(dy) * r) && ok(pl.x + r * .8, pl.y + dy + Math.sign(dy) * r) && ok(pl.x - r * .8, pl.y + dy + Math.sign(dy) * r)) pl.y += dy;
+  const sdx = dx - dy, sdy = dx + dy; if (Math.abs(sdx) > 1e-4) pl.anim.facing = sdx > 0 ? 1 : -1; pl.anim.back = sdy < -1e-4; pl.anim.state = 'walk';
 }
 
 // ---------- istasyonlar ----------
@@ -168,7 +262,7 @@ function station(id) {
 async function printPart() {
   if (S.budget < 80) return toast('Filament parası yok.', 'bad');
   if (!spend(1)) return;
-  if (Math.random() < .82) { apply({ budget: -80, parts: 1, xp: 4 }); toast('Baskı tuttu: <b>+1 parça</b>.', 'ok'); G.audio.ok(); }
+  if (Math.random() < .82 || !S.flags.printed) { S.flags.printed = true; apply({ budget: -80, parts: 1, xp: 4 }); toast('Baskı tuttu: <b>+1 parça</b>.', 'ok'); G.audio.ok(); }
   else { apply({ budget: -80, morale: -5 }); toast('Sabah tabla spagetti dolu çıktı. Filament gitti.', 'bad'); G.audio.bad(); }
   await afterAction();
 }
@@ -253,6 +347,7 @@ async function talk(a) {
     }
     if (res === 'tk') await dialog([{ text: TURKHAN_POSTCARDS[Math.floor(Math.random() * TURKHAN_POSTCARDS.length)] }], G);
   } else if (id === 'burka') {
+    if (!S.flags.metBurka) { S.flags.metBurka = true; await dialog([say('burka', `Sen ${S.name} olmalısın! Hoş geldin. Kanatla ilgili her şey bende, gövdeyle ilgili her şey de bana sorulmadan yapılıyor.`)], G); }
     res = await dialog([{ ...say('burka', ['Bu kanadı XFLR5\'te 40 kez çözdüm. 41. seferde uçacak.', 'Hücum açısını 2 derece kıs, sürüklemeden kurtul kanka.', 'Tahtadaki profil NACA değil, BURKA serisi. Patent başvurusu yakında.'][Math.floor(Math.random() * 3)]), choices: [{ label: 'Kanadı birlikte hesaplayalım', eff: 'aerodinamik yükseltme', value: 'aero' }, { label: 'Kolay gelsin', value: null }] }], G);
     if (res === 'aero') { busy = false; return station('aero'); }
   } else if (id === 'ufuk') {
@@ -309,6 +404,11 @@ async function endWeek() {
   if (S.chapter < CHAPTERS.length && S.week === ch.weeks + 1) await dialog([say('gorkem', `Hazırlık süresi doldu. ${missionLabel(ch.mission)} zamanı! Hazır olunca arka kapıdan uçuş alanına çık.`)], G);
   else if (S.chapter < CHAPTERS.length && S.week > ch.weeks + 1) toast('Görev bekliyor: arka kapıdan <b>uçuş alanına</b> çık.', 'warn');
   else toast(`<b>${S.week}. hafta</b> başladı. ${S.ap} mesain var.`, '');
+  if (S.chapter === 1 && S.week === 2 && !S.flags.ertugrulAsked) {
+    S.flags.ertugrulAsked = true;
+    const r = await dialog([{ who: 'ERTUĞRUL İDA ekibi', role: 'Kulübün deniz takımı', text: 'Selam komşular! İnsansız deniz aracımızın havuz testi var ama dümenci hasta. Bir saatliğine kumandaya geçer misin? Karşılığında depodan parça veririz.', choices: [{ label: 'Kumandayı ver, geliyorum', eff: 'mesai harcamaz', value: 1 }, { label: 'Bu hafta olmaz', value: 0 }] }], G);
+    if (r) { busy = false; G.save(); G.go('flight', { mission: 'ertugrul' }); return; }
+  }
   busy = false; hud(); G.save();
 }
 
@@ -316,6 +416,12 @@ async function endWeek() {
 async function afterMission(r) {
   busy = true;
   if (r.mission === 'practice') { toast(`Antrenman bitti: ${apply({ xp: 8 + Math.round(r.score / 10) })}`, r.crash ? 'bad' : 'ok'); busy = false; await afterAction(); return; }
+  if (r.mission === 'ertugrul') {
+    S.flags.ertugrulDone = true;
+    await dialog([{ who: 'ERTUĞRUL İDA ekibi', role: 'Deniz takımı', text: r.score >= 60 ? 'Tekne rotayı tutturdu! Havuz görevlisi bile alkışladı. Bu iyiliği unutmayacağız.' : 'Tekne biraz şamandıra öptü ama yüzüyor. Yine de sağ olun.' }, say('mehmet', 'Ben de suda dans edebilirim aslında.')], G);
+    toast('ERTUĞRUL ekibinin teşekkürü: ' + apply(r.score >= 60 ? { parts: 2, morale: 12, xp: 20 } : { parts: 1, morale: 5, xp: 10 }), 'ok');
+    busy = false; G.save(); hud(); return;
+  }
   const good = await mehmetDance(G, { seconds: 8, reason: 'Görevden dönüş dansı. Mehmet sonucu umursamıyor.' });
   toast(good ? 'Dans tuttu: ' + apply({ morale: 15 }) : 'Mehmet pervaneye çarptı: ' + apply({ morale: -8, budget: -80 }), good ? 'ok' : 'bad');
   S.results.push({ chapter: S.chapter, mission: r.mission, score: r.score, rank: r.rank ?? null });
@@ -335,6 +441,18 @@ async function afterMission(r) {
 }
 
 export function drag(game, dx) { W.pan(dx); }
-export function update(game, dt) { W.update(dt); }
+let goalsT = 0;
+export function update(game, dt) {
+  keyboardMove(dt); W.update(dt);
+  if (S.flags.mehmetMode) { const m = W.get('mehmet'); if (m && !m.path.length) { m.anim.state = 'dance'; m.danceT = 5; } }
+  const n = blocked() ? null : nearest(), nid = n ? n.kind + n.id : null;
+  W.near = n && n.kind !== 'actor' ? n.id : null;
+  if (nid !== nearId) {
+    nearId = nid;
+    if (n && (usedKeys || game.vw > 700)) layer('near', h('div', { class: 'hint', style: 'bottom:calc(64px + var(--safe-b))' }, h('b', { style: 'color:#e0b21c' }, 'E'), '  ' + n.label));
+    else removeLayer('near');
+  }
+  if ((goalsT += dt) > 1) { goalsT = 0; if (!blocked()) goalsCard(); }
+}
 export function draw(game, ctx) { W.draw(ctx); }
 export function resize(game) { W.resize(); }

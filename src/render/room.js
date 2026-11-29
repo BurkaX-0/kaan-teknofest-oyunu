@@ -133,6 +133,19 @@ export const PROPS = [
     draw: P => { P.box(8.12, 6.2, 0, .78, .7, 28, PAL.card, true); P.box(8.2, 6.3, 28, .55, .5, 20, '#a97d4b', true); P.box(8.15, 7.05, 0, .7, .7, 22, '#b48552', true); } }
 ];
 
+export const MARKERS = [
+  { id: 'montaj', icon: '🔧', label: 'Gövde', at: [1.05, .55, 78] },
+  { id: 'yazilim', icon: '💻', label: 'Otopilot', at: [3, .5, 82] },
+  { id: 'yazici', icon: '🖨️', label: 'Parça bas', at: [4.5, .55, 120] },
+  { id: 'baskan', icon: '📋', label: 'Başkan', at: [6.1, .55, 84] },
+  { id: 'aero', icon: '🌀', label: 'Aerodinamik', at: [.55, 4, 96] },
+  { id: 'ada', icon: '🔋', label: 'Batarya', at: [4.5, 4, 74] },
+  { id: 'ela', icon: '📷', label: 'Vlog', at: [8.5, 2.5, 120] },
+  { id: 'cay', icon: '☕', label: 'Çay ocağı', at: [8.45, 4.9, 74] },
+  { id: 'ucus', icon: '🛫', label: 'Uçuş alanı', at: [7.7, 0, 132], door: true },
+  { id: 'cikis', icon: '🚪', label: 'Kampüs', at: [0, 6.8, 132], door: true }
+];
+
 export const DOORS = {
   ucus: { stand: [7, 0], label: 'Uçuş alanı' },
   cikis: { stand: [0, 6], label: 'Kampüse çık' }

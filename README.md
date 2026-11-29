@@ -1,80 +1,116 @@
 <p align="center">
-  <img src="assets/cover.svg" alt="Kaan Teknoloji Kulübü — TEKNOFEST Döngüsü" width="100%">
+  <img src="assets/logo.png" alt="KAAN Teknoloji Kulübü" width="220">
 </p>
 
-<h1 align="center">Kaan Teknoloji Kulübü: TEKNOFEST Döngüsü</h1>
+<h1 align="center">Adana'nın Teknoloji Takımı: KAAN</h1>
 
 <p align="center">
-  ATÜ Kaan Teknoloji Kulübü'nün atölye kültürünü, İHA geliştirme sürecini ve TEKNOFEST heyecanını pixel-art bir tarayıcı oyununa dönüştüren interaktif deneyim.
-</p>
-
-<p align="center">
-  <a href="https://kaan-teknofest-oyunu.vercel.app"><strong>🕹️ Canlı oyunu aç</strong></a>
+  KAAN Teknoloji Kulübü'nün atölyesinde geçen bir tarayıcı oyunu.<br>
+  İHA'nı geliştir, bütçeyi denkleştir, Ufuk'u yakala, Mehmet'in dansından sağ çık ve TEKNOFEST'te atölyeyi kurtar.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Web-0b0f19?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Web">
-  <img src="https://img.shields.io/badge/Language-Türkçe-00f2fe?style=for-the-badge" alt="Türkçe">
-  <img src="https://img.shields.io/badge/Style-Pixel%20Art-f39c12?style=for-the-badge" alt="Pixel Art">
+  <a href="https://kaan-teknofest-oyunu.vercel.app"><img src="https://img.shields.io/badge/▶%20TARAYICIDA%20OYNA-c8231f?style=for-the-badge" alt="Tarayıcıda oyna" height="44"></a>
 </p>
 
-## Proje hakkında
+<p align="center">
+  <b>Kurulum gerekmez.</b> Bilgisayarda ve telefonda tarayıcıdan açılır. 📱 Android APK: <i>yakında</i>
+</p>
 
-Oyuncu, **Kaptan Burka** olarak BARKAN-X1'i geliştiren bir İHA takımını yönetir. Kısıtlı bütçe, zaman ve moral arasında doğru kararları vererek atölyeden jüri sunumuna kadar ilerler.
+<p align="center">
+  <img src="assets/screens/atolye.jpg" alt="İzometrik KAAN atölyesi" width="100%">
+</p>
 
-Bu proje; öğrenci takım hayatındaki üretim, AR-GE, uçuş testi, ekip koordinasyonu ve yarışma atmosferini mizahi bir dille canlandırır. Resmî bir TEKNOFEST ürünü veya simülatörü değildir.
+## Bu oyun ne?
 
-## Oyunda neler var?
+Kulübe yeni katılmış bir üyesin. **KORAL**, **BARLAS** ya da **BARKAN** takımından birini seçip aracını sıfırdan hazırlıyorsun. Bir akademik yıl boyunca:
 
-- 🔧 **Atölye yönetimi:** gövde, otopilot ve batarya geliştirmeleri
-- 🛸 **BARKAN-X1 test uçuşu:** kapı geçişleri, QR hedefi, kargo bırakma ve FPV modu
-- 🧬 **Kalıcı AR-GE sistemi:** XP ile güçlenen yetenek ağacı
-- ⚡ **Canlı sezon motoru:** ana oyun akışına kendiliğinden giren 20 kriz, ekip/araç/rakip istatistikleri ve final puanına yansıyan kararlar
-- 🌦️ **Dinamik operasyon koşulları:** hava, enerji, lojistik, sponsor, itibar ve rakip baskısı uçuş ile jüri hazırlığını değiştirir
-- 🎪 **Festival alanı ve jüri:** pist hazırlığı, takım kararları, puanlama ve liderlik tablosu
-- 🕵️ **Mini oyunlar:** atölye gezintisi, gece hurdalığı operasyonu ve sürpriz etkinlikler
-- 📱 **Kulüp sosyal medyası:** gönderiler, vlog ve takipçi sistemi
-- 📱 **Mobil uyum:** dokunmatik kontrol düğmeleri ve duyarlı arayüz
+- Atölyede dolaşıp masaları kullanarak **gövde, otopilot, aerodinamik ve batarya** geliştirirsin.
+- Para ve parça bulmak için **SKS'ye dilekçe** verir, **Bahakan'ın arabasıyla** sanayiye gider, gece **hurdalığa** sızar, **Ela ile vlog** çekersin.
+- Her hafta 4 mesain var. Kararların ekibin moralini ve aracın performansını değiştirir.
+- Bölüm sonlarında **sahte-3D uçuş görevlerine** çıkarsın: kapılardan geç, hedefleri tara, kargoyu bırak.
+- **ODTÜ VTOL** ve **TEKNOFEST**'te jüri karşısına çıkarsın. Birinci de olabilirsin, sonuncu da.
+
+### Hikâye
+
+| Bölüm | Ne oluyor? |
+| --- | --- |
+| **Prolog: İlk gün** | Atölyeye girersin, Görkem karşılar, Mehmet hoş geldin dansını yapar, ilk test uçuşuna çıkarsın. |
+| **1. Bölüm: Kış, para yok** | SKS ödeneği yarıya iner. ERTUĞRUL İDA ekibi havuz testi için yardım ister. |
+| **2. Bölüm: Bahar, ODTÜ VTOL** | İlk büyük yarışma. Türkhan Amerika'dan arar. |
+| **3. Bölüm: Yaz, TEKNOFEST** | SKS atölyeyi depo yapmakla tehdit eder. Sonuca göre üç farklı son. |
+| **Serbest sezon** | Hikâye bitince kulüp devam eder, rakipler her sezon güçlenir. |
+
+### Atölye sakinleri
+
+| | |
+| --- | --- |
+| **Görkem Kemal** | Kulüp başkanı. Sponsor arar, toplantı yapar. |
+| **Burka** | Aerodinamikçi. Kanadı hesaplar; bazen "bu kanat uçmaz kanka" der. |
+| **Mehmet Kuyucu** | Kulübün eğlence cücesi. 8 saniyelik dansı ya moral getirir ya masayı devirir. |
+| **Ufuk Çana** | Malzemeler bir şekilde onun montuna düşer. Alarm çalınca yakala! |
+| **Yusuf Pıtırlı** | Reels uzmanı. Gördüğü videolar bazen gerçekten işe yarar. |
+| **Bahakan** | Arabası olan adam. Araba %50 ihtimalle çalışır. |
+| **Ela** | Medya sorumlusu. Vlogları takipçi ve sponsor getirir. |
+| **Yiğit Ünlütürk** | Masaya yumruk vurup motivasyon konuşması yapar. |
+| **Kara kedi** | Atölyenin asıl sahibi. |
+
+<p align="center">
+  <img src="assets/screens/ucus.jpg" alt="TEKNOFEST uçuş görevi" width="49%">
+  <img src="assets/screens/menu.jpg" alt="Ana menü" width="49%">
+</p>
 
 ## Kontroller
 
-| Ekran | Kontroller |
-| --- | --- |
-| Test uçuşu | `W/S` gaz ve iniş · `A/D` yön · `Boşluk` kargo bırak |
-| FPV | `C` |
-| Atölye / mini oyunlar | Ekrandaki butonlar ve ilgili klavye ipuçları |
-| Mobil | Oyun içindeki dokunmatik tuşlar |
+| | Bilgisayar | Telefon |
+| --- | --- | --- |
+| Atölyede yürü | WASD / oklar ya da tıkla | Dokun |
+| Masayı, kapıyı, kişiyi kullan | E / Enter ya da tıkla | Dokun |
+| Odayı kaydır | — | Sürükle |
+| Haftayı bitir · araç durumu · yardım | B · G · H | Ekrandaki düğmeler |
+| Uçuşta yön ve irtifa | WASD / oklar | Sanal kol |
+| Kargo bırak | Boşluk | KARGO BIRAK düğmesi |
+| Menü / duraklat | Esc | ☰ |
+
+> İpucu: Atölyede gizli sürprizler var. Logoya birkaç kez tıklamayı ya da klavyeden bir isim yazmayı deneyebilirsin.
 
 ## Çalıştırma
 
-Bu proje bağımsız bir statik web uygulamasıdır; kurulum veya derleme gerekmez.
+Derleme adımı yok, oyun tamamen statik dosyalardan oluşuyor.
 
-1. Repoyu indir veya klonla.
-2. `index.html` dosyasını modern bir tarayıcıda aç.
-3. Atölyeden BARKAN-X1'i geliştir ve TEKNOFEST yolculuğunu başlat.
+```bash
+git clone https://github.com/BurkaX-0/kaan-teknofest-oyunu
+cd kaan-teknofest-oyunu
+python3 -m http.server 8000   # ya da herhangi bir statik sunucu
+# tarayıcıda http://localhost:8000
+```
 
-> En iyi deneyim için Chrome, Edge veya Firefox'un güncel sürümünü kullanın. Fontlar ve Tailwind CSS, CDN üzerinden yüklenir.
+> ES modülleri kullanıldığı için `index.html` dosyasını çift tıklayarak açmak yerine küçük bir sunucu üzerinden açmak gerekir. Canlı sürüm Vercel'de: **https://kaan-teknofest-oyunu.vercel.app**
 
 ## Teknik yapı
 
-- Tek dosyalı HTML/CSS/JavaScript mimarisi
-- Canvas tabanlı sahneler ve mini oyunlar
-- Tailwind CSS CDN
-- Google Fonts: Press Start 2P ve VT323
-- Oyun ilerlemesi için tarayıcı içi durum yönetimi
+```
+index.html          giriş noktası
+src/main.js         oyun döngüsü, sahne yönetimi, girdi
+src/core/           kayıt yuvaları, ayarlar, Web Audio ses ve müzik
+src/render/         izometrik çizim, oda, karakterler, kamera ve derinlik sıralaması
+src/scenes/         giriş, menü, atölye, uçuş, jüri, olaylar
+src/data/           hikâye, karakterler, takımlar, jüri soruları
+src/ui/             paneller, diyaloglar, mini oyunlar
+legacy/             oyunun eski tek dosyalık sürümü
+```
 
-## Ekran atmosferi
-
-<p align="center">
-  <img src="assets/cover.svg" alt="BARKAN-X1 ve TEKNOFEST oyun atmosferi" width="760">
-</p>
+- Saf JavaScript (ES modülleri), harici kütüphane yok
+- Tüm görseller kodla çiziliyor; atölye mobilyaları bir kez çizilip önbelleğe alınıyor
+- Kayıtlar tarayıcıda (localStorage), 3 kayıt yuvası
 
 ## Katkı
 
-Fikir, hata bildirimi ve iyileştirme önerileri için bir issue açabilirsin. Kod katkılarında mevcut görsel dilin, Türkçe metinlerin ve tek-dosya yapısının korunması tercih edilir.
+Fikir, hata bildirimi ve kulüp içi espri önerileri için issue açabilirsin. Yeni olaylar `src/scenes/events.js`, hikâye konuşmaları `src/data/story.js`, jüri soruları `src/data/quiz.js` içinde; kod bilmeden bile yeni bir şaka eklemek kolay.
 
 ---
 
 <p align="center">
-  <b>ATÜ Kaan Teknoloji Kulübü</b> · Tasarım ve geliştirme: <a href="https://github.com/BurkaX-0">BurkaX-0</a>
+  <b>KAAN Teknoloji Kulübü</b> · Geliştirici: <a href="https://github.com/BurkaX-0">Ahmet Burka Karakış</a><br>
+  <sub>Kulüp hayatından esinlenen, gayriresmî bir hayran oyunudur. Resmî bir TEKNOFEST ürünü değildir.</sub>
 </p>
