@@ -59,6 +59,32 @@ export async function randomInterrupt(G, S, { apply, say }) {
     return 'ufuk';
   }
   if (r < .24 * D.events) { await yusufReels(G); toast('Yusuf\'un reels molası: ' + apply({ morale: -2 }), ''); return 'yusuf'; }
+  if (r < .31 * D.events && S.budget > 300 && !S.flags.osmoBought) return mehmetOsmo(G, S, { apply, say });
   if (r < .27) { toast(TURKHAN_POSTCARDS[Math.floor(Math.random() * TURKHAN_POSTCARDS.length)], ''); return 'turkhan'; }
   return null;
+}
+
+// Mehmet, Osmo Pocket 4 almak için takım bütçesinden tırtıklıyor
+export const OSMO_PRICE = 2400;
+async function mehmetOsmo(G, S, { apply, say }) {
+  const amt = Math.min(S.budget - 100, 150 + Math.round(Math.random() * 250));
+  S.flags.osmo = (S.flags.osmo || 0) + amt; S.budget -= amt; G.save();
+  if (Math.random() < .5) {
+    const r = await dialog([{ text: `Kasayı sayarken <b>${amt}₺</b> eksik çıktı. Mehmet'in masasında açık bir sekme var: <i>"Osmo Pocket 4 fiyatı, taksit seçenekleri"</i>.` },
+      { ...say('mehmet', 'Bakma öyle. Takım içerik üretecek, bana kamera lazım. Bu bir yatırım!'), choices: [{ label: 'Geri koy Mehmet', eff: '%65 geri verir', value: 'back' }, { label: 'Tamam, ama son', value: 'ok' }] }], G);
+    if (r === 'back') {
+      if (Math.random() < .65) { S.flags.osmo -= amt; toast('Mehmet parayı söylene söylene geri koydu: ' + apply({ budget: amt, morale: -3 }), 'warn'); }
+      else toast('Mehmet "harcadım bile" dedi ve dans ederek uzaklaştı.', 'bad');
+    } else toast('Mehmet minnettar: ' + apply({ morale: 4 }), 'ok');
+  } else {
+    toast(`Kasadan <b>${amt}₺</b> sessizce eksildi. Mehmet ıslık çalıyor 🎵`, 'bad');
+  }
+  if (S.flags.osmo >= OSMO_PRICE && !S.flags.osmoBought) {
+    S.flags.osmoBought = true;
+    await dialog([say('mehmet', 'Arkadaşlar! Sürpriiiz! Takımın yeni kamerası: OSMO POCKET 4! Parası nereden mi geldi? Önemli olan ruh!'),
+      say('ela', 'Dur, bu benim istediğim kameraydı... Neyse, vloglar artık bambaşka olacak.'),
+      say('gorkem', 'Mehmet, bütçe raporuna bunu nasıl yazacağız?')], G);
+    toast('Osmo Pocket 4 geldi: vloglar artık daha çok takipçi getirir. ' + apply({ followers: 250, morale: 10 }), 'ok');
+  }
+  return 'osmo';
 }

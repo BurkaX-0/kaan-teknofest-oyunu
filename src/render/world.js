@@ -109,10 +109,11 @@ export class World {
     if (this.highlight) this.drawHighlight(ctx, this.highlight);
     for (const it of this.sorted()) {
       if (it.kind === 'prop') { const sp = it.p.sprite; ctx.drawImage(sp.cv, sp.x, sp.y, sp.w, sp.h); this.animProp(P, it.p.id); }
-      else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); a.kind === 'cat' ? drawCat(ctx, wx, wy, a.anim) : drawPerson(ctx, wx, wy, a.look, a.anim); if (a.bubble) this.drawBubble(ctx, wx, wy - (a.kind === 'cat' ? 30 : 92 * (a.look?.scale || 1)), a.bubble); }
+      else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); a.kind === 'cat' ? drawCat(ctx, wx, wy, a.anim) : drawPerson(ctx, wx, wy, a.look, a.anim); }
     }
     for (const f of this.fx) f.draw(ctx, f);
-    if (this.showMarkers) this.drawMarkers(ctx);
+    if (this.showMarkers) { this.drawNames(ctx); this.drawMarkers(ctx); }
+    for (const a of this.actors) if (a.bubble) { const [wx, wy] = this.tileToWorld(a.x, a.y); this.drawBubble(ctx, wx, wy - (a.kind === 'cat' ? 30 : 92 * (a.look?.scale || 1)), a.bubble); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
   drawBackdrop(ctx) {
@@ -132,6 +133,21 @@ export class World {
     ctx.fillText('ADANA', 250, -170);
     const g = ctx.createRadialGradient(16, 60, 200, 16, 60, 700); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
     ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  drawNames(ctx) {
+    ctx.textAlign = 'center';
+    for (const a of this.actors) {
+      if (a.id === 'player' || !a.name) continue;
+      const [wx, wy] = this.tileToWorld(a.x, a.y), near = this.nearActor === a.id;
+      const label = a.kind === 'cat' ? 'Kedi' : a.name.split(' ')[0];
+      ctx.font = `${near ? 700 : 600} ${near ? 11 : 9.5}px Barlow, sans-serif`;
+      const w = ctx.measureText(label).width + 10, y = wy + 9;
+      ctx.fillStyle = near ? 'rgba(243,239,230,.97)' : 'rgba(24,22,18,.62)';
+      ctx.beginPath(); ctx.roundRect(wx - w / 2, y, w, near ? 15 : 13, 6); ctx.fill();
+      ctx.fillStyle = near ? '#16140f' : 'rgba(243,239,230,.92)'; ctx.fillText(label, wx, y + (near ? 11 : 9.6));
+      if (near && a.role) { ctx.font = '500 9px Barlow, sans-serif'; ctx.fillStyle = 'rgba(243,239,230,.85)'; ctx.fillText(a.role, wx, y + 26); }
+    }
+    ctx.textAlign = 'start';
   }
   drawMarkers(ctx) {
     const small = this.g.vw < 700;

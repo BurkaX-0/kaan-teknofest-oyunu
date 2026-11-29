@@ -1,7 +1,7 @@
 // İzometrik atölye: yürüme, istasyonlar, karakterler, hafta döngüsü
 import { h, layer, panel, dialog, toast, fmt, hasLayer, removeLayer } from '../ui/ui.js';
 import { timing, mehmetDance, ufukAlarm, yusufReels } from '../ui/mini.js';
-import { populate } from './cast.js';
+import { populate, APPROACH } from './cast.js';
 import { PEOPLE, TEAMS } from '../data/characters.js';
 import { CHAPTERS, TURKHAN_POSTCARDS, ENDINGS } from '../data/story.js';
 import { DIFFICULTY, clamp } from '../core/state.js';
@@ -333,7 +333,15 @@ async function talk(a) {
     busy = false; return;
   }
   if (id === 'mehmet') {
-    res = await dialog([say('mehmet', 'Moral mi düştü? Benim bir figürüm var, daha önce kimse görmedi.'), { ...say('mehmet', 'Şov yapayım mı?'), choices: [{ label: 'Sahne senin Mehmet', eff: 'haftada 1 · %50 şans', value: 'dance' }, { label: 'Sonra', value: null }] }], G);
+    const osmo = S.flags.osmo || 0, ch = [{ label: 'Sahne senin Mehmet', eff: 'haftada 1 · %50 şans', value: 'dance' }];
+    if (osmo > 0 && !S.flags.osmoBought) ch.push({ label: 'Kasadaki eksik para nerede Mehmet?', value: 'osmo' });
+    ch.push({ label: 'Sonra', value: null });
+    res = await dialog([say('mehmet', S.flags.osmoBought ? 'Osmo Pocket 4 ile her dansım 4K artık. Sinematik.' : 'Moral mi düştü? Benim bir figürüm var, daha önce kimse görmedi.'), { ...say('mehmet', 'Şov yapayım mı?'), choices: ch }], G);
+    if (res === 'osmo') {
+      const r2 = await dialog([say('mehmet', `Hangi para? Ha, o ${fmt(osmo)} mi? O... Osmo Pocket 4 kumbarası. Takım için! Dans videolarımız sinematik olacak.`), { ...say('mehmet', 'Lütfen. Sadece biraz daha lazım.'), choices: [{ label: 'Hepsini geri koy Mehmet', eff: 'bütçe geri · moral düşer', value: 'back' }, { label: 'Peki, kumbaran kalsın', eff: 'moral +', value: 'keep' }] }], G);
+      if (r2 === 'back') { S.flags.osmo = 0; toast('Mehmet kumbarayı boşalttı, gözleri doldu: ' + apply({ budget: osmo, morale: -6 }), 'warn'); }
+      else toast('Mehmet sevinçten bir figür yaptı: ' + apply({ morale: 6 }), 'ok');
+    }
     if (res === 'dance') {
       if (!once('dance')) { toast('Mehmet bu hafta zaten dans etti. Dizleri izin vermiyor.', 'warn'); }
       else { const good = await mehmetDance(G); S.stats.dances++; toast(good ? 'Dans tuttu! ' + apply({ morale: 25, budget: 150 }) : 'Mehmet takla atarken masayı devirdi. ' + apply({ morale: -12, budget: -120 }), good ? 'ok' : 'bad'); }
@@ -368,7 +376,7 @@ async function talk(a) {
   } else if (id === 'ela') {
     res = await dialog([{ ...say('ela', 'Atölye vlogu çekelim mi? Işık tam şu an güzel.'), choices: [{ label: 'Çekelim', eff: '1 mesai · takipçi', value: 'v' }, { label: 'Sonra', value: null }] }], G);
     if (res === 'v' && spend(1)) {
-      const gain = Math.round((30 + Math.random() * 90) * (.6 + S.morale / 100)); const before = S.ig.followers; apply({ followers: gain, xp: 5 });
+      const gain = Math.round((30 + Math.random() * 90) * (.6 + S.morale / 100) * (S.flags.osmoBought ? 1.6 : 1)); const before = S.ig.followers; apply({ followers: gain, xp: 5 });
       toast(`Vlog yayında: <b>+${gain} takipçi</b>`, 'ok');
       for (const m of [500, 1000, 2000, 4000]) if (before < m && S.ig.followers >= m) { await dialog([say('ela', `${m} takipçiyi geçtik! Bir marka iş birliği teklif etti.`)], G); toast(apply({ budget: m / 2 }), 'ok'); }
       busy = false; await afterAction(); return;
@@ -447,6 +455,20 @@ export function update(game, dt) {
   if (S.flags.mehmetMode) { const m = W.get('mehmet'); if (m && !m.path.length) { m.anim.state = 'dance'; m.danceT = 5; } }
   const n = blocked() ? null : nearest(), nid = n ? n.kind + n.id : null;
   W.near = n && n.kind !== 'actor' ? n.id : null;
+  // yaklaşınca isim + kısa laf
+  const pl = W.get('player'), now = performance.now();
+  let close = null, cd = 2.2;
+  if (pl) for (const a of W.actors) {
+    if (a === pl || !a.name) continue; const d = Math.hypot(a.x - pl.x, a.y - pl.y);
+    if (d < cd) { cd = d; close = a; }
+    if (d < 1.7 && !blocked() && !a.bubble && (a.greetT || 0) < now) {
+      a.greetT = now + 20000 + Math.random() * 15000;
+      let lines = APPROACH[a.id] || []; if (a.id === 'mehmet' && (S.flags.osmo || 0) > 0 && !S.flags.osmoBought) lines = ['Osmo kumbarası dolmak üzere', 'Kasaya bakma, ben bakmadım', ...lines];
+      if (a.id === 'mehmet' && a.anim.state === 'dance') lines = ['Önüm açık olsun!', 'Sahne benim!'];
+      if (lines.length) { a.bubble = lines[Math.floor(Math.random() * lines.length)]; setTimeout(() => { a.bubble = null; }, 2600); }
+    }
+  }
+  W.nearActor = close?.id || null;
   if (nid !== nearId) {
     nearId = nid;
     if (n && (usedKeys || game.vw > 700)) layer('near', h('div', { class: 'hint', style: 'bottom:calc(64px + var(--safe-b))' }, h('b', { style: 'color:#e0b21c' }, 'E'), '  ' + n.label));

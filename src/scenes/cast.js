@@ -13,6 +13,18 @@ const LINES = {
   yigit: ['Bitiricez bunu!', 'Pes yok!', 'Masa sağlam mı?']
 };
 
+// Oyuncu yaklaşınca söylenenler
+export const APPROACH = {
+  yusuf: ['Dikkatimi dağıtma', 'Video bitince bakarım', 'Şşş, reels açık', 'Bu hesabı takip et'],
+  burka: ['Kanadıma dokunma!', 'XFLR5 dönüyor, bekle', 'Hücum açısı 4°, unutma', 'Tahtayı silme sakın'],
+  mehmet: ['Bir figür göstereyim mi?', 'Osmo olsa çekerdim bunu', 'Müziği aç kanka', 'Ritmi hissediyor musun?'],
+  ufuk: ['Ben bir şey almadım', 'Cebime bakma', 'Bu pense benimdi zaten', 'Hayırdır?'],
+  bahakan: ['Benzin parası?', 'Arabayı sorma', 'Anahtar cebimde... galiba', 'Sanayi 6\'da kapanıyor'],
+  ela: ['Kadraja girme!', 'Bir daha yürü, çekiyorum', 'Işığın önünü kesme', 'Gülümse, yayındayız'],
+  gorkem: ['Rapor ne durumda?', 'Toplantıyı unutma', 'Bütçeyi sorma', 'Hepimiz bir takımız'],
+  yigit: ['Pes yok!', 'Bugün bitiriyoruz!', 'Omuzlar dik!', 'Masaya dikkat, vurabilirim'],
+  kedi: ['Miyav', 'Mrrr', '...', 'Mrrrav?']
+};
 function wander(a, dt, w) {
   a.wait = (a.wait ?? (1 + Math.random() * 3)) - dt;
   if (a.special && a.special(a, dt, w)) return;
@@ -39,7 +51,7 @@ function catBrain(a, dt, w) {
 export function populate(world, state) {
   world.actors = [];
   for (const [id, p] of Object.entries(PEOPLE)) {
-    const a = world.add({ id, name: p.name, role: p.role, look: p.look, home: p.home, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.6 + Math.random() * .5, brain: wander });
+    const a = world.add({ id, name: p.name, role: p.role, look: (id === 'mehmet' && state?.flags?.osmoBought) ? { ...p.look, item: 'camera' } : p.look, home: p.home, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.6 + Math.random() * .5, brain: wander });
     a.anim.facing = Math.random() < .5 ? 1 : -1;
     if (id === 'mehmet') a.special = (m, dt) => { m.danceT = (m.danceT ?? 6) - dt; if (m.danceT < 0 && !m.path.length) { m.anim.state = m.anim.state === 'dance' ? 'idle' : 'dance'; m.danceT = m.anim.state === 'dance' ? 5 : 10 + Math.random() * 10; } return m.anim.state === 'dance'; };
   }
