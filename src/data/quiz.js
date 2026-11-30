@@ -41,6 +41,6 @@ export const JURY_COMMENTS = {
 };
 
 export const RIVALS = {
-  odtu: [['ODTÜ Rüzgâr', 78, 'Ev sahibi. Pisti ezbere biliyorlar.'], ['İTÜ ArıDrone', 75, 'Kaptanları Kerem her yarışta "Alman karbon fiberi" diyor.'], ['Boğaziçi Skyline', 70, ''], ['Bilkent Aerotech', 66, ''], ['Yıldız VTOL', 62, ''], ['KTÜ Karadeniz', 57, 'Rüzgârda uçmaya alışkınlar.'], ['Gazi Kanat', 53, ''], ['Ege Akdeniz', 49, ''], ['Erciyes Kartal', 45, ''], ['Çukurova Pamuk', 41, 'Adana derbisi. Asla kaybetmemeliyiz.']],
+  odtu: [['ODTÜ Rüzgâr', 78, 'Ev sahibi. Pisti ezbere biliyorlar.'], ['İTÜ ArıDrone', 75, 'Kaptanları Kerem her yarışta "Alman karbon fiberi" diyor.'], ['Boğaziçi Skyline', 70, ''], ['Bilkent Aerotech', 66, ''], ['Sabancı Hawk', 64, 'Kargo sistemleri meşhur.'], ['Yıldız VTOL', 62, ''], ['KTÜ Karadeniz', 57, 'Rüzgârda uçmaya alışkınlar.'], ['Gazi Kanat', 53, ''], ['Ege Akdeniz', 49, ''], ['Erciyes Kartal', 45, ''], ['Çukurova Pamuk', 41, 'Adana derbisi. Asla kaybetmemeliyiz.']],
   teknofest: [['İTÜ ArıDrone', 79, ''], ['ODTÜ Rüzgâr', 78, ''], ['Boğaziçi Skyline', 72, ''], ['Bilkent Aerotech', 69, ''], ['Sabancı Hawk', 66, ''], ['Yıldız VTOL', 64, ''], ['KTÜ Karadeniz', 60, ''], ['Hacettepe Hayalet', 57, ''], ['Gazi Kanat', 55, ''], ['Ege Akdeniz', 52, ''], ['Selçuk Bozkır', 49, ''], ['Erciyes Kartal', 46, ''], ['Atatürk Palandöken', 43, ''], ['Çukurova Pamuk', 40, '']]
 };

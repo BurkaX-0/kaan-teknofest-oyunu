@@ -138,10 +138,29 @@ export class World {
       else if (it.kind === 'car') { const c = it.c; if (c.x > -1.9 && c.x < this.room.W + .3) { ctx.save(); if (c.x < 0 || c.x + 1.7 > this.room.W) ctx.globalAlpha = .55; if (c.bus) this.drawBus(P, c); else carSprite(P, c.x, c.y, c.col); ctx.restore(); } }
       else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); if (a.kind === 'cat') drawCat(ctx, wx, wy, a.anim); else if (a.kind === 'box') this.drawBox(P, a); else drawPerson(ctx, wx, wy, a.look, a.anim); }
     }
+    this.drawNight(ctx);
     for (const f of this.fx) f.draw(ctx, f);
     if (this.showMarkers) { this.drawNames(ctx); this.drawMarkers(ctx); }
     for (const a of this.actors) if (a.bubble) { const [wx, wy] = this.tileToWorld(a.x, a.y); this.drawBubble(ctx, wx, wy - (a.kind === 'cat' ? 30 : 92 * (a.look?.scale || 1)), a.bubble); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  nightK() { const hr = this.hour ?? 9; return Math.max(0, Math.min(1, (hr - 17) / 2.5)); }
+  drawNight(ctx) {
+    const k = this.nightK(); if (!k) return;
+    const kk = this.room.outdoor ? k : k * .3;
+    const [x0, y0] = this.toWorld(0, 0), [x1, y1] = this.toWorld(this.g.vw, this.g.vh);
+    ctx.save(); ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `rgb(${255 - 165 * kk | 0},${255 - 145 * kk | 0},${255 - 80 * kk | 0})`; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.globalCompositeOperation = 'lighter';
+    const L = [...(this.room.lights || [])];
+    for (const c of this.cars) L.push({ at: [c.dir > 0 ? c.x + 2.4 : c.x - .7, c.y + .45, 0], r: 46, col: '255,236,180', pool: true, a: .5 });
+    for (const l of L) {
+      const [wx, wy] = this.tileToWorld(...l.at), r = l.r, a = (l.a ?? .4) * (this.room.outdoor ? k : k * .6);
+      ctx.save(); ctx.translate(wx, wy); if (l.pool) ctx.scale(1, .5);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(${l.col},${a})`); g.addColorStop(1, `rgba(${l.col},0)`);
+      ctx.fillStyle = g; ctx.fillRect(-r, -r, 2 * r, 2 * r); ctx.restore();
+    }
+    ctx.restore();
   }
   drawBackdrop(ctx) {
     // odanın çevresi: teknik çizim kâğıdı hissi
@@ -157,7 +176,7 @@ export class World {
     ctx.stroke();
     ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = 'rgba(224,178,28,.22)';
     if (innerWidth > 700) ctx.fillText('KAAN TEKNOLOJİ KULÜBÜ · KAMPÜS PLANI · ÖLÇEK 1:50', this.B.x0 + 20, this.B.y1 + 10);
-    if (innerWidth > 700) ctx.fillText(this.room.name.toLocaleUpperCase('tr') + ' · ADANA', this.B.x1 - 170, this.B.y1 + 10);
+    if (innerWidth > 700) ctx.fillText(this.room.name.toLocaleUpperCase('tr') + ' · ' + (this.room.city || 'ADANA'), this.B.x1 - 170, this.B.y1 + 10);
     const g = ctx.createRadialGradient(16, 60, 200, 16, 60, 700); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
     ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }

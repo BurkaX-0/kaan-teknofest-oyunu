@@ -54,3 +54,22 @@ export const TURKHAN_POSTCARDS = [
   'Türkhan\'dan mesaj: "Amerikan jürisi Mehmet\'i sordu. Dans videosu viral olmuş."',
   'Türkhan ekibi: "Burada lehim teli 3 kat pahalı, Ufuk\'a söyleyin cebinden birkaç tane yollasın."'
 ];
+
+// Takıma özel hikâye: ezeli rakip, bölüm olayları ve final repliği.
+export const TEAM_STORY = {
+  KORAL: {
+    rival: 'Sabancı Hawk', rivalCap: 'Selin', rivalRole: 'Sabancı Hawk kaptanı',
+    tagline: 'Kargo bırakmada Türkiye\'nin en isabetli takımı olmak.',
+    finale: 'KORAL\'ın kancası son paketi tam hedefin ortasına bıraktı. Seyirciler "Bir daha!" diye bağırdı.'
+  },
+  BARLAS: {
+    rival: 'KTÜ Karadeniz', rivalCap: 'Temel', rivalRole: 'KTÜ Karadeniz kaptanı',
+    tagline: 'Rüzgâr ne kadar sert eserse essin havada kalan araç.',
+    finale: 'Rüzgâr 40 km/s\'ye çıktığında herkes indi. BARLAS havada kaldı. Temel bile alkışladı.'
+  },
+  BARKAN: {
+    rival: 'İTÜ ArıDrone', rivalCap: 'Kerem', rivalRole: 'İTÜ ArıDrone kaptanı',
+    tagline: 'Kapı geçişinde parkurun en hızlı aracı.',
+    finale: 'BARKAN son kapıdan geçtiğinde süre tabelası bir saniye dondu. Kerem telefonunu cebine koydu.'
+  }
+};

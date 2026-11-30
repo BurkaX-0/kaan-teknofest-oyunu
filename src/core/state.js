@@ -10,10 +10,10 @@ export const DIFFICULTY = {
   zor: { name: 'Zor', budget: .75, rival: 7, events: 1.3, luck: .8 }
 };
 
-export function newGameState(name, team, difficulty = 'normal') {
+export function newGameState(name, team, difficulty = 'normal', gender = 'erkek') {
   const D = DIFFICULTY[difficulty] || DIFFICULTY.normal;
   return {
-    v: SAVE_VERSION, name, team, difficulty,
+    v: SAVE_VERSION, name, team, difficulty, gender,
     chapter: 0, week: 1, ap: 4, apMax: 4,
     budget: Math.round(900 * D.budget), morale: 70, parts: 1, xp: 0,
     drone: { frame: 1, soft: 1, battery: 1, aero: 1 },

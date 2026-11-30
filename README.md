@@ -23,16 +23,19 @@
 
 ## Bu oyun ne?
 
-Kulübe yeni katılmış bir üyesin. **KORAL**, **BARLAS** ya da **BARKAN** takımından birini seçip aracını sıfırdan hazırlıyorsun. Bir akademik yıl boyunca:
+Kulübe yeni katılmış bir üyesin (kız ya da erkek). **KORAL**, **BARLAS** ya da **BARKAN** takımından birini seçip aracını sıfırdan hazırlıyorsun. İlk açılışta kısa bir tanıtım sinematiği odaları ve ne yapman gerektiğini gösterir. Bir akademik yıl boyunca:
 
 - Atölyede dolaşıp masaları kullanarak **gövde, otopilot, aerodinamik ve batarya** geliştirirsin.
 - Para ve parça bulmak için **SKS'ye dilekçe** verir, **Bahakan'ın arabasıyla** sanayiye gider, gece **hurdalığa** sızar, **Ela ile vlog** çekersin.
-- Her hafta 4 mesain var. Kararların ekibin moralini ve aracın performansını değiştirir.
+- Her hafta 4 mesain var ve **gün ilerler**: her iş saati ilerletir, akşam kampüs kararır, sokak lambaları yanar. Mesai bitince **ringe binip yurda dönersin** (son ring 23.00).
+- **Takıma özel hikâye:** her takımın kendi ezeli rakibi (Sabancı Hawk, KTÜ Karadeniz, İTÜ ArıDrone), kendi bölüm olayları ve kendi finali var.
+- **KAAN Kulüp WhatsApp grubu:** Mehmet dans videosu atar, Türkhan Amerika'dan sabahın 4'ünde yazar.
+- Öğle arası **yemekhane kuyruğu**, ara sıra gelen **kargocu**, **haftalık toplantı**.
 - Bölüm sonlarında **sahte-3D uçuş görevlerine** çıkarsın: kapılardan geç, hedefleri tara, kargoyu bırak.
-- **Üç mekân:** KAAN atölyesi, ATÜ kampüsü (Sarıçam yerleşkesinden esinlenildi) ve SKS Daire Başkanlığı.
+- **Beş mekân:** KAAN atölyesi, ATÜ kampüsü (Sarıçam yerleşkesinden esinlenildi), SKS Daire Başkanlığı, Öğrenci İşleri ve final günü **TEKNOFEST alanı** (rakip çadırları, jüri çadırı, Adana dürüm arabası).
 - **Hangar:** Her geliştirme drone'un üstünde görünür; kollar, anten, VTOL kanatları, batarya paketleri...
-- **Mini oyunlar:** lehim, PID ayarı, kanat analizi (CL/CD), hücre dengeleme, lazer CNC hafıza oyunu, vakum torbası, uçuş öncesi kablo kontrolü, SKS denetimi, Ufuk alarmı.
-- Bölüm bölüm açılan özellikler ve 19 başarım.
+- **Mini oyunlar:** lehim, PID ayarı, kanat analizi (CL/CD), hücre dengeleme, vakum torbası, gece hurdalık gizlilik oyunu, uçuş öncesi kablo kontrolü, SKS denetimi, Ufuk alarmı.
+- Bölüm bölüm açılan özellikler ve 22 başarım.
 - **ODTÜ VTOL** ve **TEKNOFEST**'te jüri karşısına çıkarsın. Birinci de olabilirsin, sonuncu da.
 
 ### Hikâye

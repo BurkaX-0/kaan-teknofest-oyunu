@@ -11,6 +11,10 @@ const isRoad = (i, j) => j >= 9 && j <= 10;
 const isSidewalk = (i, j) => j === 8 || j === 11;
 const isPark = (i, j) => i >= 5 && i <= 12 && j >= 2 && j <= 5;
 const isPath = (i, j) => (i >= 2 && i <= 4 && j <= 7) || (j >= 6 && j <= 7 && i <= 6) || i === ROAD.cross;
+function streetLamp(P, a, b) {
+  P.floorShadow(a - .1, b - .1, .2, .2); P.box(a - .04, b - .04, 0, .08, .08, 80, '#3e4246', true);
+  P.box(a - .04, b - .04, 80, .5, .08, 3, '#3e4246'); P.box(a + .3, b - .07, 76, .2, .14, 5, '#e9e4d2');
+}
 function kampusStatic(P) {
   const I = P.I.bind(P), x = P.x, { W, D, H } = K;
   // arka: atölyenin bulunduğu beyaz bina
@@ -93,6 +97,7 @@ const KAMPUS = {
   extraBlocked: Array.from({ length: K.W }, (_, i) => i).filter(i => i !== ROAD.cross).flatMap(i => [[i, 9], [i, 10]]),
   traffic: { lanes: [{ y: 9.25, dir: 1 }, { y: 10.2, dir: -1 }], cross: ROAD.cross },
   props: [
+    ...[[4.55, 8.45], [8.55, 8.45], [12.55, 8.45], [4.55, 5.6], [12.6, 6.2]].map(([a, b], k) => ({ id: 'lamba' + k, fp: [a - .08, b - .08, .16, .16], h: 96, walk: true, draw: P => streetLamp(P, a, b) })),
     { id: 'selvi1', fp: [1.3, .5, .4, .4], h: 110, draw: P => cypress(P, 1.5, .7, 1) },
     { id: 'selvi2', fp: [6.3, .5, .4, .4], h: 110, draw: P => cypress(P, 6.5, .7, 1.05) },
     { id: 'selvi3', fp: [7.6, .5, .4, .4], h: 110, draw: P => cypress(P, 7.8, .7, .95) },
@@ -149,6 +154,13 @@ const KAMPUS = {
     { id: 'tabela', icon: '🎓', label: 'ATÜ', at: [2.5, 8.1, 40] },
     { id: 'yon', icon: '🧭', label: 'Yön tabelası', at: [4.83, 6.12, 84] },
     { id: 'sit', icon: '🏺', label: 'Sit alanı', at: [1.8, 12.4, 40] }
+  ],
+  lights: [
+    ...[[4.55, 8.45], [8.55, 8.45], [12.55, 8.45], [4.55, 5.6], [12.6, 6.2]].flatMap(([a, b]) => [{ at: [a + .4, b, 0], r: 78, col: '255,214,140', pool: true, a: .55 }, { at: [a + .4, b, 78], r: 16, col: '255,230,170', a: .9 }]),
+    { at: [3, .1, 60], r: 60, col: '255,220,150', a: .45 }, { at: [3, .4, 0], r: 70, col: '255,220,150', pool: true, a: .4 },
+    ...[7.5, 9.3, 11.1, 12.9].map(a => ({ at: [a, .05, 40], r: 22, col: '255,210,130', a: .55 })),
+    ...[1.5, 3.2, 5.2].map(b => ({ at: [.05, b + 1, 105], r: 26, col: '200,225,255', a: .35 })),
+    { at: [13, 1.0, 40], r: 34, col: '255,214,140', a: .5 }
   ],
   anim: () => {}
 };
@@ -233,4 +245,79 @@ const SKS = {
   anim: (P, id, t) => { if (id === 'memur') { const p = P.I(3.9, 1.2, 60); P.x.fillStyle = 'rgba(255,255,255,.25)'; P.x.fillRect(p[0] + 2, p[1] + ((t * 6) | 0) % 8, 9, 1); } }
 };
 
-export const ROOMS = { atolye: ATOLYE, kampus: KAMPUS, sks: SKS, ogrenci: OGRENCI };
+
+// ---------------- TEKNOFEST FESTİVAL ALANI ----------------
+const F = { W: 14, D: 11, H: 130 };
+function tent(P, a, b, w, d, col, label, txt = '#fff') {
+  const I = P.I.bind(P), H = 66, PK = 92, cx = a + w / 2, cy = b + d / 2;
+  P.floorShadow(a, b, w, d);
+  for (const [q, r] of [[a, b], [a + w - .08, b], [a, b + d - .08], [a + w - .08, b + d - .08]]) P.box(q, r, 0, .08, .08, H, '#d9d6ce');
+  P.poly([I(a, b, H), I(a + w, b, H), I(a + w, b, H - 46), I(a, b, H - 46)], shade(col, .72));
+  P.box(a + .2, b + d - .65, 0, w - .4, .5, 30, '#f3efe6', true); P.box(a + .15, b + d - .7, 30, w - .3, .6, 3, shade(col, .88));
+  const pk = I(cx, cy, PK);
+  P.poly([I(a, b, H), I(a + w, b, H), pk], shade(col, .82)); P.poly([I(a, b, H), I(a, b + d, H), pk], shade(col, .7));
+  P.poly([I(a + w, b, H), I(a + w, b + d, H), pk], shade(col, .95)); P.poly([I(a, b + d, H), I(a + w, b + d, H), pk], shade(col, 1.06));
+  for (let k = 0; k < w * 3; k++) { const q = a + k / 3; P.poly([I(q, b + d, H), I(q + 1 / 3, b + d, H), I(q + 1 / 6, b + d, H - 7)], k % 2 ? col : '#f3efe6'); }
+  P.onWall(I(a + .15, b + d, H - 12), 1, c => { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, -9, w * 32 - 10, 12); c.fillStyle = txt; c.font = 'bold 7px Arial'; c.fillText(label, 3, 0); });
+}
+function festStatic(P) {
+  const I = P.I.bind(P), x = P.x, { W, D, H } = F;
+  // zemin: beton meydan + kenarda çim
+  for (let i = 0; i < W; i++) for (let j = 0; j < D; j++) { const g = j >= D - 1 || i >= W - 1; P.poly([I(i, j), I(i + 1, j), I(i + 1, j + 1), I(i, j + 1)], g ? ((i + j) % 2 ? '#7b9a4a' : '#86a453') : ((i + j) % 2 ? '#d8d3c6' : '#cfc9ba'), true); }
+  // kırmızı halı yolu (otobüs kapısından meydana)
+  P.poly([I(0, 8.2), I(9.8, 8.2), I(9.8, 9.4), I(0, 9.4)], '#a8322a', true);
+  P.poly([I(0, 8.2), I(9.8, 8.2), I(9.8, 8.3), I(0, 8.3)], '#d4a017', false, false); P.poly([I(0, 9.3), I(9.8, 9.3), I(9.8, 9.4), I(0, 9.4)], '#d4a017', false, false);
+  // arka: dev festival vinili
+  tex(P, [I(0, 0), I(W, 0), I(W, 0, H), I(0, 0, H)], '#123a6b');
+  P.poly([I(0, 0, 0), I(W, 0, 0), I(W, 0, 18), I(0, 0, 18)], '#0c2747', false, false);
+  for (let k = 0; k < 7; k++) P.poly([I(k * 2, 0, 18), I(k * 2 + 1, 0, 18), I(k * 2 + 1.6, 0, H), I(k * 2 + .6, 0, H)], 'rgba(255,255,255,.04)', false, false);
+  P.onWall(I(.8, 0, 120), 1, c => { c.fillStyle = '#fff'; c.font = 'bold 22px Arial'; c.fillText('TEKNOFEST', 4, 22); c.font = 'bold 7.5px Arial'; c.fillStyle = '#e0b21c'; c.fillText('HAVACILIK, UZAY VE TEKNOLOJİ FESTİVALİ', 6, 34); });
+  P.onWall(I(8.2, 0, 116), 1, c => { c.fillStyle = '#c8231f'; c.fillRect(0, 0, 150, 26); c.fillStyle = '#fff'; c.font = 'bold 10px Arial'; c.fillText('ULUSLARARASI İHA YARIŞMASI', 6, 11); c.font = 'bold 7px Arial'; c.fillText('VTOL · FİNAL GÜNÜ', 6, 21); });
+  // sol: uçuş pisti kapısı ve otobüs çıkışı olan çit
+  tex(P, [I(0, 0), I(0, D), I(0, D, 70), I(0, 0, 70)], '#4b5560');
+  for (let j = 0; j < D * 2; j++) P.poly([I(0, j / 2, 0), I(0, j / 2 + .05, 0), I(0, j / 2 + .05, 70), I(0, j / 2, 70)], '#3a434d', false, false);
+  P.poly([I(0, 1.0), I(0, 2.6), I(0, 2.6, 62), I(0, 1.0, 62)], '#9cc4e0', true);
+  P.poly([I(0, 1.0, 0), I(0, 2.6, 0), I(0, 2.6, 14), I(0, 1.0, 14)], '#5f8a3a', false, false);
+  P.onWall(I(0, 2.55, 84), -1, c => { c.fillStyle = '#1d6b3a'; c.fillRect(0, 0, 50, 12); c.fillStyle = '#fff'; c.font = 'bold 6.5px Arial'; c.fillText('UÇUŞ PİSTİ ➜', 4, 8.5); });
+  P.poly([I(0, 8.0), I(0, 9.6), I(0, 9.6, 62), I(0, 8.0, 62)], '#2a2d30', true);
+  P.onWall(I(0, 9.55, 84), -1, c => { c.fillStyle = '#2e7d5b'; c.fillRect(0, 0, 50, 12); c.fillStyle = '#fff'; c.font = 'bold 6.5px Arial'; c.fillText('🚌 OTOBÜSLER', 4, 8.5); });
+}
+function balloonFlag(P, a, b, col) { P.box(a, b, 0, .06, .06, 74, '#aaa'); P.poly([P.I(a + .06, b, 74), P.I(a + .7, b, 68), P.I(a + .06, b, 58)], col); }
+const FESTIVAL = {
+  id: 'festival', name: 'TEKNOFEST alanı', city: 'FİNAL GÜNÜ', ...F, outdoor: true, drawStatic: festStatic, start: [1.5, 8.7],
+  props: [
+    { id: 'c_itu', fp: [1.4, .3, 2.6, 1.6], h: 110, draw: P => tent(P, 1.4, .3, 2.6, 1.6, '#e0b21c', 'İTÜ ArıDrone', '#fff') },
+    { id: 'c_odtu', fp: [4.4, .3, 2.6, 1.6], h: 110, draw: P => tent(P, 4.4, .3, 2.6, 1.6, '#c8231f', 'ODTÜ Rüzgâr') },
+    { id: 'c_sabanci', fp: [7.4, .3, 2.6, 1.6], h: 110, draw: P => tent(P, 7.4, .3, 2.6, 1.6, '#1d4e89', 'Sabancı Hawk') },
+    { id: 'c_ktu', fp: [10.4, .3, 2.6, 1.6], h: 110, draw: P => tent(P, 10.4, .3, 2.6, 1.6, '#1f7a4d', 'KTÜ Karadeniz') },
+    { id: 'kaanstand', fp: [5.2, 4.6, 3.2, 1.2], h: 90, station: { stand: [6, 6], label: 'KAAN standı' },
+      draw: P => { P.floorShadow(5.2, 4.6, 3.2, 1.2); P.box(5.2, 4.6, 0, 3.2, .1, 70, '#16181a', true);
+        P.onWall(P.I(5.3, 4.7, 64), 1, c => { c.fillStyle = '#c8231f'; c.fillRect(0, 0, 96, 26); c.fillStyle = '#fff'; c.font = 'bold 13px Arial'; c.fillText('KAAN', 6, 15); c.font = 'bold 5.5px Arial'; c.fillText('TEKNOLOJİ KULÜBÜ · ATÜ ADANA', 6, 23); });
+        P.desk(5.5, 5.0, 2.6, .75, 34, '#f3efe6'); const c = P.I(6.8, 5.35, 38);
+        P.box(6.6, 5.2, 34, .4, .3, 7, '#2f5f9e'); for (const [dx, dy] of [[-15, -2], [15, -2], [-7, 5], [7, -9]]) { P.x.strokeStyle = '#222'; P.x.lineWidth = 1.4; P.x.beginPath(); P.x.moveTo(c[0], c[1] - 6); P.x.lineTo(c[0] + dx, c[1] + dy - 6); P.x.stroke(); P.ell(c[0] + dx, c[1] + dy - 7, 6, 2, 'rgba(40,40,40,.35)'); }
+        P.box(5.7, 5.1, 34, .5, .35, 3, '#d8d2c2'); P.box(7.5, 5.1, 34, .3, .3, 9, '#9b2d1c'); } },
+    { id: 'juri', fp: [10.2, 5.4, 3.2, 2.2], h: 120, station: { stand: [11, 8], label: 'Jüri çadırı' }, draw: P => tent(P, 10.2, 5.4, 3.2, 2.2, '#eceae4', 'JÜRİ · TEKNİK KONTROL', '#16140f') },
+    { id: 'durum', fp: [.6, 4.6, 2.6, 1.2], h: 90, station: { stand: [1, 6], label: 'Adana dürüm arabası' },
+      draw: P => { P.floorShadow(.6, 4.6, 2.6, 1.2); P.box(.6, 4.6, 8, 2.6, 1.2, 52, '#e8e2d2', true); P.box(.55, 4.55, 60, 2.7, 1.3, 5, '#c8231f');
+        for (const q of [.9, 2.8]) P.box(q, 5.7, 0, .2, .1, 10, '#222');
+        P.poly([P.I(1.0, 5.8, 22), P.I(2.8, 5.8, 22), P.I(2.8, 5.8, 50), P.I(1.0, 5.8, 50)], '#3a3d40');
+        P.onWall(P.I(.8, 5.8, 70), 1, c => { c.fillStyle = '#c8231f'; c.font = 'bold 8px Arial'; c.fillText('ADANA DÜRÜM', 2, 0); }); P.ell(P.I(1.4, 5.0, 66)[0], P.I(1.4, 5.0, 66)[1] - 10, 5, 8, 'rgba(240,240,240,.5)'); } },
+    { id: 'cop1', fp: [4.2, 7.0, .4, .4], h: 30, draw: P => { P.box(4.25, 7.05, 0, .3, .3, 18, '#2e7d5b', true); } },
+    { id: 'cop2', fp: [9.2, 4.2, .4, .4], h: 30, draw: P => { P.box(9.25, 4.25, 0, .3, .3, 18, '#2f5f9e', true); } },
+    ...[[1.2, 3.0, '#c8231f'], [4.2, 3.0, '#f3efe6'], [7.2, 3.0, '#c8231f'], [10.2, 3.0, '#f3efe6'], [13.2, 3.0, '#c8231f'], [13.2, 6.0, '#f3efe6'], [9.9, 9.8, '#c8231f']].map(([a, b, col], k) => ({ id: 'bayrak' + k, fp: [a, b, .1, .1], h: 80, walk: true, draw: P => balloonFlag(P, a, b, col) }))
+  ],
+  doors: {
+    pist: { stand: [0, 2], label: 'Uçuş pistine çık', poly: T => [T(0, 1.0), T(0, 2.6), T(0, 2.6, 62), T(0, 1.0, 62)] },
+    otobus: { stand: [0, 8], label: 'Otobüsle atölyeye dön', to: 'atolye', arrive: 'cikis', poly: T => [T(0, 8.0), T(0, 9.6), T(0, 9.6, 62), T(0, 8.0, 62)] }
+  },
+  markers: [
+    { id: 'pist', icon: '🛫', label: 'Uçuş pisti · final', at: [0, 1.8, 90], door: true },
+    { id: 'otobus', icon: '🚌', label: 'Atölyeye dön', at: [0, 8.8, 90], door: true },
+    { id: 'kaanstand', icon: '🛩️', label: 'KAAN standı', at: [6.8, 4.7, 96] },
+    { id: 'juri', icon: '⚖️', label: 'Jüri çadırı', at: [11.8, 6.5, 124] },
+    { id: 'durum', icon: '🌯', label: 'Adana dürüm', at: [1.9, 5.2, 80] }
+  ],
+  anim: (P, id, t) => { if (id === 'durum') { const c = P.I(1.4, 5.0, 70); P.x.fillStyle = 'rgba(235,235,235,.35)'; P.x.beginPath(); P.x.ellipse(c[0] + Math.sin(t * 2) * 3, c[1] - 14 - (t * 8 % 12), 4, 6, 0, 0, 7); P.x.fill(); } }
+};
+
+export const ROOMS = { atolye: ATOLYE, kampus: KAMPUS, sks: SKS, ogrenci: OGRENCI, festival: FESTIVAL };

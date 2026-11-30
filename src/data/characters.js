@@ -19,8 +19,9 @@ export const PEOPLE = {
   yigit: { name: 'Yiğit Ünlütürk', role: 'Motivasyon motoru', look: { shirt: '#1e1e1e', pants: '#3b3f46', hair: '#111', hairStyle: 'buzz', scale: 1.12, beard: true }, home: [3, 7] }
 };
 
-export function playerLook(team) {
-  return { shirt: TEAMS[team]?.color || '#2f5f9e', pants: '#2b2f38', hair: '#22160e', stripe: '#f1efe8' };
+export function playerLook(team, gender = 'erkek') {
+  const base = { shirt: TEAMS[team]?.color || '#2f5f9e', pants: '#2b2f38', hair: '#22160e', stripe: '#f1efe8' };
+  return gender === 'kiz' ? { ...base, hair: '#3a2416', hairStyle: 'long', scale: .95 } : base;
 }
 
 // Diğer mekânların sakinleri
@@ -33,6 +34,12 @@ export const EXTRAS = {
   ogrenci: [
     { id: 'memure1', name: 'Sevim Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#b5476b', coat: '#7a3b4f', pants: '#2b2f38', hair: '#4a2a1a', hairStyle: 'long', glasses: true }, home: [3, 0], still: true },
     { id: 'memure2', name: 'Nurten Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#d9c27a', coat: '#5a6b3a', pants: '#2b2f38', hair: '#2a1d14', hairStyle: 'curly' }, home: [5, 0], still: true },
+  ],
+  festival: [
+    { id: 'f_cocuk', name: 'Minik ziyaretçi', role: 'Büyüyünce drone olacak', look: { shirt: '#f3c043', pants: '#2f5f9e', hair: '#3a2a1c', scale: .62 }, home: [4, 7], lines: ['Bu uçuyor mu {abi}? Gerçekten mi? Bir daha uçur!', 'Benim de dronum var. Plastik. Pervanesi yok. Ama uçuyor, kafamda.'] },
+    { id: 'f_gonullu', name: 'Gönüllü Zeynep', role: 'Festival gönüllüsü', look: { shirt: '#2bb3a6', pants: '#2b2f38', hair: '#4a2a1a', hairStyle: 'long' }, home: [8, 8], lines: ['Yarışmacı kartınız boynunuzda olsun lütfen. Mehmet Bey, size de söylüyorum.', 'Su dağıtımı jüri çadırının arkasında. Dürüm dağıtımı yok, sormayın.'] },
+    { id: 'f_amca', name: 'Ziyaretçi amca', role: 'Her festivale gelir', look: { shirt: '#c9c3b5', coat: '#5a4a3a', pants: '#3a3a3a', hair: '#bbb', hairStyle: 'buzz', beard: true }, home: [3, 9], lines: ['Bizim zamanımızda uçurtma vardı. O da uçardı.', 'Bu sizin mi? Adana\'dan mı? Helal olsun. Kebabı da getirdiniz mi?'] },
+    { id: 'f_lise', name: 'Lise öğrencisi', role: 'Gezi grubuyla geldi', look: { shirt: '#8a3a8a', pants: '#2b2f38', hair: '#1a1410', item: 'phone' }, home: [12, 9], lines: ['Hangi bölümü okursam sizin gibi olurum?', 'Selfie çekebilir miyiz? Drone da girsin.'] }
   ],
   sks: [
     { id: 'sksbaskan', name: 'SKS Daire Başkanı', role: 'Ödenek bekçisi', look: { shirt: '#f1efe8', coat: '#3b3f46', tie: '#1d3d5c', pants: '#2b2f38', hair: '#bbb', hairStyle: 'buzz', glasses: true }, home: [6, 0], still: true },

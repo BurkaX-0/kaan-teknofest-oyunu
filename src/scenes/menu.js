@@ -3,6 +3,7 @@ import { h, layer, panel, toast, removeLayer } from '../ui/ui.js';
 import { listSlots, latestSlot, loadSlot, deleteSlot, newGameState, saveSlot, saveSettings, SLOTS, DIFFICULTY } from '../core/state.js';
 import { TEAMS } from '../data/characters.js';
 import { populate } from './cast.js';
+import { seenIntro } from './cinematic.js';
 
 let t = 0;
 export function enter(game) {
@@ -20,6 +21,7 @@ function render(game) {
     h('button', { class: 'btn' + (s ? '' : ' red'), onclick: () => newGame(game) }, 'Yeni oyun'),
     h('button', { class: 'btn ghost', onclick: () => slots(game) }, 'Kayıtlar'),
     h('button', { class: 'btn ghost', onclick: () => settings(game) }, 'Ayarlar'),
+    h('button', { class: 'btn ghost', onclick: () => { game.audio.click(); game.go('cinematic', { next: () => game.go('menu') }); } }, 'Oyun tanıtımı'),
     h('button', { class: 'btn ghost', onclick: () => credits(game) }, 'Emeği geçenler'));
   layer('menu', h('div', { class: 'menu' },
     h('div', { class: 'title' }, h('div', { class: 'kicker' }, 'Adana\'nın Teknoloji Takımı'), h('h1', { html: '<span>KAAN</span>' })),
@@ -34,7 +36,7 @@ function start(game, slot, state) { game.slot = slot; game.state = state; game.a
 
 function newGame(game) {
   game.audio.click();
-  let team = 'BARKAN', diff = 'normal';
+  let team = 'BARKAN', diff = 'normal', gender = 'erkek';
   const input = h('input', { type: 'text', maxlength: 16, placeholder: 'Örn. Deniz', autocomplete: 'off', 'aria-label': 'Karakter adı' });
   const err = h('div', { class: 'err', role: 'alert' });
   input.addEventListener('input', () => { err.textContent = ''; });
@@ -50,18 +52,25 @@ function newGame(game) {
     c.addEventListener('click', () => { diff = k; chips.querySelectorAll('.chip').forEach(x => x.classList.remove('sel')); c.classList.add('sel'); });
     return c;
   }));
+  const genders = h('div', { class: 'chips' }, [['erkek', '👦 Erkek'], ['kiz', '👧 Kız']].map(([k, label]) => {
+    const c = h('button', { class: 'chip' + (k === gender ? ' sel' : ''), type: 'button', 'aria-pressed': String(k === gender) }, label);
+    c.addEventListener('click', () => { gender = k; genders.querySelectorAll('.chip').forEach(x => { x.classList.remove('sel'); x.setAttribute('aria-pressed', 'false'); }); c.classList.add('sel'); c.setAttribute('aria-pressed', 'true'); game.audio.click(); });
+    return c;
+  }));
   const go = () => {
     const name = input.value.trim().replace(/\s+/g, ' ');
     if (!name) { err.textContent = 'Önce karakterine bir isim ver.'; input.focus(); return; }
     if (name.length < 2) { err.textContent = 'İsim en az 2 harf olmalı.'; input.focus(); return; }
     const all = listSlots(); let slot = all.findIndex(x => !x);
     if (slot < 0) { err.textContent = 'Kayıt yuvaları dolu. "Kayıtlar"dan birini sil.'; return; }
-    const st = newGameState(name, team, diff); saveSlot(slot, st);
-    removeLayer('panel'); start(game, slot, st);
+    const st = newGameState(name, team, diff, gender); saveSlot(slot, st);
+    removeLayer('panel');
+    if (!seenIntro()) { game.slot = slot; game.state = st; game.audio.click(); game.go('cinematic'); }
+    else start(game, slot, st);
   };
   input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   panel({ tape: 'Yeni üye kaydı', title: 'Kulübe hoş geldin', sub: 'Atölyeye girmeden önce birkaç bilgi lazım.',
-    body: [h('label', {}, 'Adın'), input, err, h('label', {}, 'Takımın'), teams, h('label', {}, 'Zorluk'), chips],
+    body: [h('label', {}, 'Adın'), input, err, h('label', {}, 'Karakterin'), genders, h('label', {}, 'Takımın'), teams, h('label', {}, 'Zorluk'), chips],
     actions: [{ label: 'Atölyeye gir', cls: 'red', onClick: go, close: false }, { label: 'Vazgeç', cls: 'ghost' }] });
 }
 

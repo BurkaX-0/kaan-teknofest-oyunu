@@ -3,6 +3,7 @@ import { h, layer, removeLayer, panel, toast, fmt } from '../ui/ui.js';
 import { QUIZ, JURY_COMMENTS, RIVALS } from '../data/quiz.js';
 import { DIFFICULTY } from '../core/state.js';
 import { TEAMS } from '../data/characters.js';
+import { TEAM_STORY } from '../data/story.js';
 import { drawPerson } from '../render/people.js';
 import { Painter } from '../render/iso.js';
 
@@ -47,7 +48,8 @@ function results() {
   const moraleAdj = Math.round((S.morale - 50) / 10), fame = Math.min(3, Math.floor(S.ig.followers / 800));
   const intel = S.flags.intel && R.mission === 'odtu' ? 3 : 0;
   const total = Math.max(0, Math.min(100, Math.round(R.flight * .45 + design * .3 + quiz * .25 + moraleAdj + fame + intel)));
-  const rivals = RIVALS[R.mission].map(([name, base, note]) => ({ name, note, score: Math.max(5, Math.min(99, Math.round(base + D.rival + season * 3 + (Math.random() * 12 - 6)))) }));
+  const myRival = TEAM_STORY[S.team]?.rival;
+  const rivals = RIVALS[R.mission].map(([name, base, note]) => ({ name: name === myRival ? name + ' ⚔️' : name, rival: name === myRival, note: name === myRival ? 'Ezeli rakibiniz' : note, score: Math.max(5, Math.min(99, Math.round(base + D.rival + season * 3 + (Math.random() * 12 - 6)))) }));
   const me = { name: `ATÜ KAAN · ${TEAMS[S.team].vehicle}`, score: total, me: true };
   const all = [...rivals, me].sort((a, b) => b.score - a.score || (a.me ? 1 : -1));
   const rank = all.indexOf(me) + 1, n = all.length;
@@ -56,6 +58,8 @@ function results() {
   const specials = [];
   if (design >= 60 && Math.random() < .55) specials.push(['En iyi tasarım ödülü', 600]);
   if (S.team === 'KORAL' && R.flight >= 60 && Math.random() < .5) specials.push(['En iyi kargo sistemi', 500]);
+  if (S.team === 'BARLAS' && S.drone.battery >= 4 && R.flight >= 55 && Math.random() < .5) specials.push(['En dayanıklı araç', 500]);
+  if (S.team === 'BARKAN' && R.flight >= 70 && Math.random() < .5) specials.push(['En hızlı tur', 500]);
   if (rank === n) specials.push(['"Asla pes etmeyenler" teselli ödülü', 250]);
   const cm = JURY_COMMENTS[total >= 75 ? 'high' : total >= 50 ? 'mid' : 'low'];
   const rows = [['Uçuş', R.flight, '%45'], ['Tasarım ve rapor', design, '%30'], ['Jüri soruları', quiz, '%25'], ['Ekip morali', (moraleAdj >= 0 ? '+' : '') + moraleAdj, ''], ['Sosyal medya', '+' + fame, '']];
@@ -65,12 +69,14 @@ function results() {
 
 function board(all, rank, n, prize, xp, specials, total) {
   const list = h('div', { style: 'display:grid;gap:4px;margin:6px 0' });
-  all.forEach((c, i) => list.append(h('div', { style: `display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:6px;font-size:15px;opacity:0;transition:opacity .25s ${(n - i) * .09}s;${c.me ? 'background:#16140f;color:#f3efe6;font-weight:700' : 'background:#fff'}`, title: c.note || '' }, h('span', {}, `${i + 1}. ${c.name}`), h('b', {}, c.score))));
+  all.forEach((c, i) => list.append(h('div', { style: `display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:6px;font-size:15px;opacity:0;transition:opacity .25s ${(n - i) * .09}s;${c.me ? 'background:#16140f;color:#f3efe6;font-weight:700' : c.rival ? 'background:#fbe6d8;border:1px solid #d9603b' : 'background:#fff'}`, title: c.note || '' }, h('span', {}, `${i + 1}. ${c.name}`), h('b', {}, c.score))));
+  const rvc = all.find(c => c.rival), beat = rvc && all.indexOf(rvc) > rank - 1;
+  if (rvc) specials.push([beat ? `${TEAM_STORY[G.state.team].rival} ⚔️ geçildi` : `${TEAM_STORY[G.state.team].rival} ⚔️ önde`, beat ? 150 : 0]);
   const extra = specials.reduce((a, [, v]) => a + v, 0);
   const title = rank === 1 ? '🏆 Birincilik!' : rank <= 3 ? `🥈 ${rank}. sıra, kürsü!` : rank === n ? `Sonuncu (${rank}/${n})` : `${rank}. sıra`;
   panel({ tape: R.mission === 'odtu' ? 'ODTÜ VTOL sonuçları' : 'TEKNOFEST sonuçları', title,
-    sub: `Ödül: <b>${fmt(prize)}</b>${specials.map(([s, v]) => ` · ${s} <b>+${fmt(v)}</b>`).join('')}`, body: [list], dismiss: false,
-    actions: [{ label: 'Atölyeye dön', cls: 'red', onClick: () => G.go('workshop', { result: { mission: R.mission, score: total, rank, prize: prize + extra, xp } }) }] });
+    sub: `Ödül: <b>${fmt(prize)}</b>${specials.map(([s, v]) => ` · ${s}${v ? ` <b>+${fmt(v)}</b>` : ''}`).join('')}`, body: [list], dismiss: false,
+    actions: [{ label: 'Atölyeye dön', cls: 'red', onClick: () => G.go('workshop', { result: { mission: R.mission, score: total, rank, prize: prize + extra, xp, rivalBeat: rvc ? beat : null } }) }] });
   setTimeout(() => list.querySelectorAll('div').forEach(d => d.style.opacity = 1), 50);
   if (rank <= 3) G.audio.ok(); else G.audio.tone(330, .4, 'triangle', .2);
 }

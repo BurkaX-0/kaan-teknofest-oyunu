@@ -7,8 +7,9 @@ import * as menu from './scenes/menu.js';
 import * as workshop from './scenes/workshop.js';
 import * as flight from './scenes/flight.js';
 import * as jury from './scenes/jury.js';
+import * as cinematic from './scenes/cinematic.js';
 
-const SCENES = { boot, menu, workshop, flight, jury };
+const SCENES = { boot, menu, workshop, flight, jury, cinematic };
 
 const canvas = document.getElementById('game');
 const game = {

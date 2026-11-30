@@ -3,13 +3,14 @@ import { h, layer, panel, dialog, toast, fmt, hasLayer, removeLayer } from '../u
 import { timing, mehmetDance, ufukAlarm, yusufReels, holdGame, angleGame, balanceGame, sequenceGame, wiresGame, sneakGame } from '../ui/mini.js';
 import { populate, APPROACH } from './cast.js';
 import { PEOPLE, TEAMS } from '../data/characters.js';
-import { CHAPTERS, TURKHAN_POSTCARDS, ENDINGS } from '../data/story.js';
+import { CHAPTERS, TURKHAN_POSTCARDS, ENDINGS, TEAM_STORY } from '../data/story.js';
 import { DIFFICULTY, clamp } from '../core/state.js';
-import { runBeat, coldOpen } from './beats.js';
+import { runBeat, coldOpen, runTeamBeat } from './beats.js';
 import { droneStage } from '../render/drone.js';
 import { LEVEL_CAP, UNLOCKS, FEATURE_CH, ACH } from '../data/progress.js';
 import { settings as openSettings, chapterName } from './menu.js';
 import { weeklyEvent, randomInterrupt } from './events.js';
+import { chatTick, chatPanel, chatPush } from '../ui/chat.js';
 
 let G, S, W, busy = false, keys = {}, kbMove = false, nearId = null, usedKeys = false;
 
@@ -27,11 +28,18 @@ const locked = f => S.chapter < (FEATURE_CH[f] ?? 0);
 const lockMsg = f => `🔒 ${CH_NAME[FEATURE_CH[f]]}de açılır.`;
 const UPG_FEATURE = { aero: 'aero', battery: 'battery' };
 const chapter = () => CHAPTERS[Math.min(S.chapter, CHAPTERS.length - 1)];
-const fill = t => t.replaceAll('{name}', S.name).replaceAll('{team}', S.team);
+const fill = t => t.replaceAll('{name}', S.name).replaceAll('{team}', S.team).replaceAll('{abi}', S.gender === 'kiz' ? 'abla' : 'abi');
 const say = (id, text) => ({ who: PEOPLE[id]?.name || id, role: PEOPLE[id]?.role, look: PEOPLE[id]?.look, text: fill(text) });
+
+const SLOT_H = 2.5;
+export const clock = hr => { const x = ((hr % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, '0') + '.' + String(Math.floor((x % 1) * 60 / 10) * 10).padStart(2, '0'); };
+const isLunch = () => S.hour >= 11.5 && S.hour < 14.5;
+const isNight = () => S.hour >= 19;
 
 export function enter(game, params = {}) {
   G = game; S = game.state; W = game.world; busy = false;
+  if (S.hour == null) { S.hourSlot = 9 + Math.max(0, S.apMax - S.ap) * SLOT_H; S.hour = S.hourSlot; }
+  W.hour = S.hour;
   game.audio.setMode('atolye');
   const room = params.result ? 'atolye' : (S.room || 'atolye'); S.room = room;
   if (W.room.id !== room) W.setRoom(room);
@@ -71,11 +79,11 @@ export function apply(eff, quiet = false) {
 }
 function spend(n = 1) {
   if (S.ap < n) { toast('Bu haftanın mesaisi bitti. <b>Haftayı bitir</b> düğmesine bas.', 'warn'); return false; }
-  S.ap -= n; hud(); return true;
+  S.ap -= n; S.hourSlot = (S.hourSlot ?? 9) + SLOT_H * n; S.hour = Math.max(S.hour, S.hourSlot); hud(); return true;
 }
 async function afterAction() {
   hud(); G.save();
-  if (S.room === 'atolye' && Math.random() < .08) setTimeout(courierVisit, 1200);
+  if (S.room === 'atolye' && Math.random() < .03) setTimeout(courierVisit, 1200);
   const r = await randomInterrupt(G, S, { apply, say });
   if (S.ap <= 0) setTimeout(() => toast('Mesai bitti. Haftayı bitirebilirsin.', 'warn'), 600);
   return r;
@@ -88,7 +96,7 @@ function hud() {
   const ap = h('span', { class: 'ap', 'aria-label': `${S.ap} mesai kaldı` }, Array.from({ length: S.apMax }, (_, i) => h('i', { class: i < S.ap ? '' : 'off' })));
   layer('hud', h('div', { class: 'hud' },
     h('div', { class: 'stats' },
-      h('div', { class: 'stat week' }, h('span', { class: 'k' }, chapterName(S).split(' · ')[0]), h('span', { class: 'wk' }, `${S.week}. hafta`), ap),
+      h('div', { class: 'stat week' }, h('span', { class: 'k' }, chapterName(S).split(' · ')[0]), h('span', { class: 'wk' }, `${S.week}. hafta`), ap, h('span', { class: 'clk', title: 'Saat' }, clock(S.hour))),
       h('button', { class: 'stat', title: 'Para nereden gelir?', 'aria-label': 'Bütçe, para nereden gelir', onclick: () => moneyPanel() }, h('span', { class: 'k' }, 'Bütçe'), h('span', { class: 'ic' }, '💰'), fmt(S.budget), h('span', { class: 'k', style: 'color:#e0b21c' }, 'ⓘ')),
       h('div', { class: 'stat', 'aria-label': 'Moral' }, h('span', { class: 'k' }, 'Moral'), h('span', { class: 'ic' }, '🙂'), h('span', { style: `color:${moraleCol}` }, S.morale)),
       h('div', { class: 'stat', 'aria-label': 'Yedek parça' }, h('span', { class: 'k' }, 'Parça'), h('span', { class: 'ic' }, '⚙️'), S.parts)),
@@ -116,7 +124,7 @@ function objectives() {
     return L;
   }
   const ready = S.week > ch.weeks;
-  L.push(ready ? { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: 'atölyedeki uçuş alanı kapısı', ids: ['ucus', 'atolye'], hot: true } : { t: `${missionLabel(ch.mission)}`, sub: `${ch.weeks - S.week + 1} hafta sonra`, ids: [] });
+  L.push(ready ? (ch.mission === 'teknofest' ? { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: S.room === 'festival' ? 'jüri çadırı ya da pist kapısı' : 'uçuş alanı kapısından TEKNOFEST alanına git', ids: ['ucus', 'atolye', 'juri', 'pist'], hot: true } : { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: 'atölyedeki uçuş alanı kapısı', ids: ['ucus', 'atolye'], hot: true }) : { t: `${missionLabel(ch.mission)}`, sub: `${ch.weeks - S.week + 1} hafta sonra`, ids: [] });
   const avail = Object.keys(UPG).filter(k => S.drone[k] < cap() && !(UPG_FEATURE[k] && locked(UPG_FEATURE[k])));
   const costs = avail.map(k => upgCost(k, S.drone[k])), minCost = costs.length ? Math.min(...costs) : 1e9;
   if (S.ap === 0) L.push({ t: 'Mesai bitti', sub: 'Haftayı bitir ya da kampüsten ringe binip yurda dön', ids: ['ring', 'cikis'], hot: true });
@@ -213,7 +221,8 @@ function storyCard() {
   const card = h('div', { class: 'story' + (open ? '' : ' closed') },
     h('button', { class: 'gh', onclick: () => { S.flags.storyOpen = !open; storyCard(); } }, h('span', {}, 'Hikâye'), h('i', {}, open ? '−' : '+')),
     open ? h('div', { class: 'gb' }, h('ol', {}, items),
-      h('div', { class: 'row' }, h('button', { class: 'mini', onclick: () => achPanel() }, `🏆 Başarımlar ${got}/${ACH.length}`), h('button', { class: 'mini', onclick: () => unlockPanel() }, '✨ Açılanlar'))) : null);
+      h('div', { class: 'row' }, h('button', { class: 'mini', onclick: () => achPanel() }, `🏆 Başarımlar ${got}/${ACH.length}`), h('button', { class: 'mini', onclick: () => unlockPanel() }, '✨ Açılanlar')),
+      h('button', { class: 'mini', style: 'width:100%;margin-top:6px', onclick: () => chatPanel(S) }, '💬 Kulüp grubu')) : null);
   layer('story', card);
   const hb = document.querySelector('[data-layer=hud]')?.getBoundingClientRect(); if (hb) card.style.top = (hb.bottom + 6) + 'px';
 }
@@ -221,7 +230,7 @@ function storyPanel() {
   G.audio.click(); const got = ACH.filter(a => S.ach?.[a.id]).length;
   panel({ tape: 'Hikâye', title: chapter().title, sub: `${S.week}. hafta · ${fill(chapter().goal)}`,
     body: [h('div', { html: CHAPTERS.map((c, i) => `<div style="padding:6px 0;border-bottom:1px solid #e2dacb;${i > S.chapter ? 'opacity:.45' : ''}">${i < S.chapter ? '✅' : i === S.chapter ? '▶️' : '🔒'} <b>${c.title}</b> <span style="color:#6d6656;font-size:13px">${c.season}</span></div>`).join('') })],
-    actions: [{ label: `🏆 Başarımlar ${got}/${ACH.length}`, onClick: () => achPanel() }, { label: '✨ Bu bölümde açılanlar', onClick: () => unlockPanel() }, { label: 'Kapat', cls: 'ghost' }] });
+    actions: [{ label: `🏆 Başarımlar ${got}/${ACH.length}`, onClick: () => achPanel() }, { label: '✨ Bu bölümde açılanlar', onClick: () => unlockPanel() }, { label: '💬 Kulüp grubu', onClick: () => chatPanel(S) }, { label: 'Kapat', cls: 'ghost' }] });
 }
 function achPanel() {
   G.audio.click(); S.ach = S.ach || {};
@@ -380,10 +389,14 @@ function station(id) {
     sit: () => dialog([{ who: 'Sit alanı', text: 'Kampüsün ortasında korunan antik bir alan. Etrafı kırmızı direklerle çevrili. Tabelada "Dokunmayınız" yazıyor.<br><span style="color:#6d6656">Burka bir keresinde buradaki bir taşın aerodinamik olduğunu iddia etmişti.</span>' }], G),
     oi_banko: () => askDocument(),
     araba: () => locked('sanayi') ? toast('Bahakan: "Araba muayeneden çıkınca. ' + lockMsg('sanayi') + '"', 'warn') : W.get('bahakan') ? talk(W.get('bahakan')) : toast('Bahakan arabanın yanında değil.', ''),
-    kantin: () => panel({ tape: 'Yemekhane', title: 'Hüseyin Abi\'nin tezgâhı', sub: 'Yemekhanenin yanındaki tost tezgâhı. Makine 2009\'dan beri kapanmadı.', actions: [
+    kantin: () => panel({ tape: 'Yemekhane', title: 'Yemekhane ve Hüseyin Abi\'nin tezgâhı', sub: `Saat ${clock(S.hour)}. Öğle yemeği 11.30–14.30 arası. Yanındaki tost makinesi 2009'dan beri kapanmadı.`, actions: [
+      isLunch() ? { label: 'Yemekhane kuyruğuna gir', sub: `${fmt(25)} · 1 mesai · +moral`, onClick: () => lunch() } : { label: 'Yemekhane kapalı', sub: S.hour < 11.5 ? 'Öğle arası 11.30\'da başlıyor.' : 'Öğle arası bitti. Yarın erken gel.', cls: 'ghost' },
       { label: 'Ekibe tost ısmarla', sub: `${fmt(90)} · +12 moral · haftada 1`, onClick: () => { if (S.flags.tostWk === S.chapter + ':' + S.week) return toast('Hüseyin Abi: "Bu hafta yeterince tost yediniz."', ''); if (S.budget < 90) return toast('Tost parası yok.', 'bad'); S.flags.tostWk = S.chapter + ':' + S.week; toast('Kaşarlı tostlar atölyeye gitti: ' + apply({ budget: -90, morale: 12 }), 'ok'); G.audio.coin(); } },
       { label: 'Kapat', cls: 'ghost' }] }),
     pano: () => readBoard(),
+    kaanstand: () => kaanStand(),
+    juri: () => panel({ tape: 'Jüri çadırı', title: 'Teknik kontrol', sub: 'Jüri aracı tartıyor, kabloları çekiştiriyor ve "Bu bant ne?" diye soruyor. Kontrolden sonra doğrudan pist.', actions: [{ label: 'Final uçuşuna çık', sub: 'önce uçuş öncesi kontrol', cls: 'red', onClick: () => startMission('teknofest') }, { label: 'Biraz daha gezeyim', cls: 'ghost' }] }),
+    durum: () => panel({ tape: 'Adana dürüm', title: 'Memleketten dürüm arabası', sub: 'Usta seni aksanından tanıdı: "Adanalısın sen! Acılı mı?"', actions: [{ label: 'Ekibe dürüm ısmarla', sub: `${fmt(120)} · +15 moral`, onClick: () => { if (S.flags.durumSeason === S.chapter) return toast('Usta: "Yeter, finalde ağır kalırsınız."', ''); if (S.budget < 120) return toast('Para yetmedi. Usta bir tane ikram etti: ' + apply({ morale: 4 }), ''); S.flags.durumSeason = S.chapter; toast('Acılı dürümler dağıtıldı: ' + apply({ budget: -120, morale: 15 }), 'ok'); } }, { label: 'Kapat', cls: 'ghost' }] }),
     hurdalik: () => panel({ tape: 'Hurdalık', title: 'Girilmez', sub: 'Tel örgünün arkasında eski kasalar, motorlar ve bir buzdolabı. Bekçi Rıza gece nöbette.', actions: [
       locked('hurdalik') ? { label: 'Henüz cesaretin yok', sub: lockMsg('hurdalik'), cls: 'ghost' } : { label: 'Gece sız', sub: 'Parça bulabilirsin. Bekçi de seni bulabilir. · 1 mesai', onClick: () => junkyard() }, { label: 'Kapat', cls: 'ghost' }] }),
     memur: () => panel({ tape: 'SKS', title: 'Memur bankosu', sub: `Nazmi Bey kaşeyi arıyor. Bu bölüm <b>${S.sks.petitions}</b> dilekçe verdin. 4.\'sünde azar yersin.`, actions: [
@@ -479,15 +492,38 @@ function shakeCoat() {
 function door(id) {
   G.audio.click(); const ch = chapter(), d = W.room.doors[id];
   if (d?.to) return travel(d.to, d.arrive);
+  if (id === 'pist') return panel({ tape: 'Uçuş pisti', title: 'Final uçuşu', sub: 'Tribünler dolu. Hakem bayrağı kaldırdı. Jüri çadırına uğramadan da çıkabilirsin.', actions: [{ label: 'Piste çık', cls: 'red', onClick: () => startMission('teknofest') }, { label: 'Biraz daha gezeyim', cls: 'ghost' }] });
   if (id === 'ucus') {
     const ready = S.chapter === 0 ? S.flags.intro0 : S.week > ch.weeks;
     const acts = [];
-    if (S.chapter < CHAPTERS.length && ready) acts.push({ label: 'Bölüm görevine çık', sub: missionLabel(ch.mission) + ' · önce uçuş öncesi kontrol', cls: 'red', onClick: async () => { const q = await wiresGame(G); toast(['Kablolar karıştı, bir motor ters dönüyor! Batarya %15 eksik başlayacak.', 'Yarım yamalak kontrol. Batarya %5 eksik.', 'Kontrol tamam.', 'Kusursuz kontrol! Batarya %8 fazladan verimli.'][q], q >= 2 ? 'ok' : 'warn'); G.go('flight', { mission: ch.mission, preflight: q }); } });
+    if (S.chapter < CHAPTERS.length && ready && ch.mission === 'teknofest') acts.push({ label: 'TEKNOFEST alanına git', sub: 'Otobüs 14 saat sürüyor. Stantları gez, jüri çadırına uğra, sonra piste çık.', cls: 'red', onClick: () => travel('festival', 'otobus') });
+    else if (S.chapter < CHAPTERS.length && ready) acts.push({ label: 'Bölüm görevine çık', sub: missionLabel(ch.mission) + ' · önce uçuş öncesi kontrol', cls: 'red', onClick: () => startMission(ch.mission) });
     acts.push({ label: 'Antrenman uçuşu', sub: '1 mesai · XP ve tecrübe kazanırsın', onClick: () => { if (spend(1)) G.go('flight', { mission: 'practice' }); } });
     if (S.chapter < CHAPTERS.length && !ready) acts.push({ label: 'Görev henüz açılmadı', sub: `${ch.weeks}. haftanın sonunda açılır. Şu an ${S.week}. hafta.`, cls: 'ghost' });
     acts.push({ label: 'Kapat', cls: 'ghost' });
     return panel({ tape: 'Uçuş alanı', title: TEAMS[S.team].vehicle + ' hazır mı?', sub: 'Pist, rüzgâr çorabı ve uzaktan bakan güvenlik görevlisi.', actions: acts });
   }
+}
+async function startMission(m) {
+  const q = await wiresGame(G);
+  toast(['Kablolar karıştı, bir motor ters dönüyor! Batarya %15 eksik başlayacak.', 'Yarım yamalak kontrol. Batarya %5 eksik.', 'Kontrol tamam.', 'Kusursuz kontrol! Batarya %8 fazladan verimli.'][q], q >= 2 ? 'ok' : 'warn');
+  G.go('flight', { mission: m, preflight: q });
+}
+async function kaanStand() {
+  const k = S.flags.standK = ((S.flags.standK ?? -1) + 1);
+  const L = [[{ text: 'Bir grup ilkokul öğrencisi standın önüne doluştu. Biri pervaneye dokunmaya çalışıyor, öbürü "Bu kaç para?" diye soruyor.' }, say('ela', 'Çocuklar, hep beraber: KAAN!')],
+    [{ text: 'Bir savunma sanayii firmasından mühendis kartvizitini bıraktı: "Mezun olunca bize uğrayın."' }, say('gorkem', 'Kartviziti çerçeveletiyorum.')],
+    [{ text: `Türkhan ekibi görüntülü aradı. Amerika'dan, sabahın 4'ünde. Ekranda sadece bir tavan ve "BAŞARILAR KAAN" yazan bir kâğıt görünüyor.` }]];
+  await dialog(L[k % L.length].map(x => x.who ? x : x), G);
+  if (!S.flags['standBonus' + S.chapter]) { S.flags['standBonus' + S.chapter] = true; toast('Stant ilgi gördü: ' + apply({ followers: 80, morale: 6, xp: 10 }), 'ok'); }
+}
+async function rivalTalk(a) {
+  const T = TEAM_STORY[S.team], once = !S.flags['rivalMet' + S.chapter];
+  const r = await dialog([{ who: a.name, role: a.role, look: a.look, text: { 'Sabancı Hawk': 'Sizin kanca hâlâ mı o Ufuk motoru? Cesursunuz.', 'KTÜ Karadeniz': 'Uşağum, bugün rüzgâr 30 km/s. Bizim için meltem. Sizin için?', 'İTÜ ArıDrone': 'Adana çay demliyor mu hâlâ? Pistte görüşürüz.' }[T.rival] },
+    { who: a.name, look: a.look, text: 'Kim önde bitirirse öbürü onun stantında bir gün çay demlesin. Var mısın?', choices: once ? [{ label: 'Varım', eff: '+moral · finalde geçersen ödül', value: 'bet' }, { label: '"Pistte konuşuruz"', eff: '+XP', value: 'cool' }] : [{ label: 'Pistte görüşürüz', value: null }] }], G);
+  if (!once) return; S.flags['rivalMet' + S.chapter] = true;
+  if (r === 'bet') { S.flags.rivalBet = S.chapter; toast(`${T.rivalCap} ile iddiaya girdin: ` + apply({ morale: 8 }), 'ok'); }
+  if (r === 'cool') toast(apply({ xp: 15 }), 'ok');
 }
 export const missionLabel = m => ({ test: 'Kampüste ilk test uçuşu', kis: 'Kış testi: rüzgârlı kapı geçişi', odtu: 'ODTÜ VTOL yarışması', teknofest: 'TEKNOFEST finali' }[m] || 'Görev');
 
@@ -507,19 +543,51 @@ async function petition() {
 }
 async function junkyard() {
   if (!spend(1)) return; busy = true;
+  if (!isNight()) await dialog([{ text: 'Gündüz hurdalığa girilmez; herkes görür. Bir köşede akşamı bekledin...' }], G);
+  S.hour = Math.max(S.hour, 21.5); S.hourSlot = Math.max(S.hourSlot, 21.5); W.hour = S.hour;
   const r = await sneakGame(G, { seconds: S.flags.rizaTip ? 45 : 35, sub: 'Bekçi Rıza fenerle geziyor. Işığına girme, parçaları topla, yeşil çıkışa dön.' + (S.flags.rizaTip ? ' (Çay molası sayesinde +10 sn)' : '') });
   if (r.caught) { await dialog([{ who: 'Bekçi Rıza', role: 'Hurdalık nöbetçisi', text: 'Hop hop! Gece yarısı hurdalıkta ne arıyorsun evladım? Tutanak tutacağım, kusura bakma.' }], G); toast('Tutanak: ' + apply({ budget: -250, morale: -12 }), 'bad'); }
   else { S.flags.junkOk = true; toast(`Hurdalıktan ${r.parts} parçayla sıvıştın: ` + apply({ parts: r.parts, xp: 6 + r.parts * 4 }), 'ok'); }
   busy = false; await afterAction();
 }
 
+// ---------- yemekhane ----------
+const MENUS = [
+  ['Mercimek çorbası', 'Tavuk sote', 'Bulgur pilavı', 'Ayran'], ['Ezogelin', 'Kuru fasulye', 'Pirinç pilavı', 'Turşu'],
+  ['Yayla çorbası', 'Etli nohut', 'Pilav', 'Sütlaç'], ['Domates çorbası', 'Fırın makarna', 'Cacık', 'Elma (tek)'],
+  ['Tarhana', 'Adana usulü köfte (Adana\'da olduğu için)', 'Bulgur', 'Şalgam']
+];
+async function lunch() {
+  if (S.budget < 25) return toast('Yemek kartında bakiye yok.', 'bad');
+  if (!spend(1)) return; busy = true;
+  const m = MENUS[(S.chapter * 3 + S.week) % MENUS.length];
+  const r = await dialog([{ text: `<b style="font-family:Barlow Condensed;font-size:22px">🍽️ YEMEKHANE KUYRUĞU</b><br>Kuyruk kapıdan taşmış. Önünde 40 kişi var. Bugünün menüsü: <b>${m.join(' · ')}</b>.` },
+    { text: 'Tam sıra sana gelecekken biri "Arkadaşım burada" deyip araya giriyor. Arkasından üç arkadaşı daha geliyor.', choices: [
+      { label: 'Kibarca uyar', eff: 'şansa bağlı', value: 'warn' }, { label: 'Mehmet\'i ara, o halleder', eff: '+moral', value: 'mehmet' }, { label: 'Sessiz kal, sabret', eff: '+XP (sabır)', value: 'wait' }] }], G);
+  let eff = { budget: -25, morale: 10 };
+  if (r === 'warn') { if (Math.random() < .6) { await dialog([{ text: 'Araya giren utanıp en arkaya geçti. Kuyruktakiler seni alkışladı.' }], G); eff.morale += 5; } else await dialog([{ text: '"Kardeşim sen kimsin?" Tartışma 10 dakika sürdü, pilav bitti. Sadece çorba kaldı.' }], G), eff.morale -= 6; }
+  if (r === 'mehmet') { await dialog([say('mehmet', 'Geldim! Kuyruğun önünde bir dans yaparsam herkes geri çekilir.'), { text: 'Gerçekten de herkes geri çekildi. Kimse bir şey diyemedi. Tepsini aldın.' }], G); eff.morale += 4; }
+  if (r === 'wait') { eff.xp = 8; }
+  if (Math.random() < .25) { await dialog([{ text: 'Tepsine fazladan bir tatlı kondu. Servisteki abla göz kırptı.' }], G); eff.morale += 4; }
+  S.stats.lunches = (S.stats.lunches || 0) + 1;
+  toast('Karnın doydu: ' + apply(eff), 'ok'); busy = false; await afterAction();
+}
+
 // ---------- ring ile yurda dönüş ----------
 async function rideHome() {
+  if (S.hour >= 23) {
+    const r0 = await dialog([{ who: 'Ring durağı', role: 'Son ring 23.00', text: `Saat ${clock(S.hour)}. <b>Son ring kaçtı.</b> Yurda yürüyerek dönebilirsin (45 dakika, karanlık, köpekler).`, choices: [{ label: 'Yürüyerek dön', eff: '−8 moral · hafta biter', value: 1 }, { label: 'Biraz daha kalayım', value: 0 }] }], G);
+    if (!r0) return; apply({ morale: -8 });
+    busy = true; await fadeToNewWeek('🚶 Karanlıkta 45 dakika yürüdün... Ertesi hafta sabah, atölye.'); return;
+  }
   const r = await dialog([{ who: 'Ring durağı', role: 'Kampüs ringi', text: `Ring yaklaşıyor. Binip yurda dönersen <b>bu hafta biter</b>.${S.ap > 0 ? ` Hâlâ ${S.ap} mesain var.` : ''}`, choices: [{ label: 'Ringe bin, yurda dön', value: 1 }, { label: 'Biraz daha kalayım', value: 0 }] }], G);
   if (!r) return;
   busy = true; W.callBus(7.4); G.audio.tone(180, .6, 'sawtooth', .08);
   await new Promise(r2 => setTimeout(r2, 3200));
-  const fade = h('div', { style: 'position:fixed;inset:0;background:#16140f;opacity:0;transition:opacity .4s;display:grid;place-items:center;color:#f3efe6;font:700 24px Barlow Condensed;letter-spacing:.04em;pointer-events:none' }, '🚌 Yurda dönüş... Ertesi hafta sabah, atölye.');
+  await fadeToNewWeek('🚌 Yurda dönüş... Ertesi hafta sabah, atölye.');
+}
+async function fadeToNewWeek(msg) {
+  const fade = h('div', { style: 'position:fixed;inset:0;background:#16140f;opacity:0;transition:opacity .4s;display:grid;place-items:center;color:#f3efe6;font:700 24px Barlow Condensed;letter-spacing:.04em;pointer-events:none;text-align:center;padding:20px' }, msg);
   layer('fade', fade); requestAnimationFrame(() => fade.style.opacity = 1);
   await new Promise(r2 => setTimeout(r2, 1600));
   S.room = 'atolye'; W.setRoom('atolye'); populate(W, S, 'atolye'); restoreBox(); W.cam.x = W.cam.tx = W.tileToWorld(...W.room.start)[0];
@@ -596,6 +664,8 @@ async function talk(a) {
   const once = key => { if (S.flags[key] === wk) return false; S.flags[key] = wk; return true; };
   let res;
   if (a.kind === 'box') { await openBox(); busy = false; return; }
+  if (id === 'rakip') { await rivalTalk(a); busy = false; return; }
+  if (a.lines) { await dialog([{ who: a.name, role: a.role, look: a.look, text: fill(a.lines[(a.lineK = ((a.lineK ?? -1) + 1)) % a.lines.length]) }], G); busy = false; return; }
   if (id === 'memure1' || id === 'memure2') { await dialog([{ who: a.name, role: a.role, look: a.look, text: ['Efendim? Bir saniye, telefonla konuşuyorum. Telefon yok mu? Neyse.', 'Bunu biz yapmıyoruz canım, karşı odaya sorun. Karşı oda yok mu? Hmm.', 'Ay ne güzel, drone mu yapıyorsunuz? Neyse, ne istemiştiniz?'][Math.floor(Math.random() * 3)] }], G); busy = false; return; }
   if (id === 'kargocu') { await dialog([{ who: 'Kargocu', text: 'Bu atölyeye haftada üç kez geliyorum. Ne sipariş ediyorsunuz bu kadar?' }], G); busy = false; return; }
   if (id === 'kedi') {
@@ -696,7 +766,7 @@ async function endWeek(force = false) {
   }
   await weeklyEvent(G, S, { apply, say });
   const decay = S.morale > 60 ? -6 : -3;
-  S.week++; S.ap = S.apMax; apply({ morale: decay, budget: 100 }, true);
+  S.week++; S.ap = S.apMax; S.hour = S.hourSlot = 9; W.hour = 9; apply({ morale: decay, budget: 100 }, true);
   toast('💳 Üye aidatları geldi: <b>+₺100</b>', 'ok');
   if (S.morale <= 0) { S.ap = Math.max(1, S.apMax - 2); toast('Ekip tükenmiş. Bu hafta sadece 2 mesai var.', 'bad'); }
   const ch = chapter();
@@ -704,13 +774,14 @@ async function endWeek(force = false) {
   else if (S.chapter < CHAPTERS.length && S.week > ch.weeks + 1) toast('Görev bekliyor: arka kapıdan <b>uçuş alanına</b> çık.', 'warn');
   else toast(`<b>${S.week}. hafta</b> başladı. ${S.ap} mesain var.`, '');
   await runBeat(ctx(), `${S.chapter}:${S.week}`);
+  if (S.week === 2) await runTeamBeat(ctx());
   if (S.chapter === 1 && S.week === 2 && !S.flags.ertugrulAsked) {
     S.flags.ertugrulAsked = true;
     const r = await dialog([{ who: 'ERTUĞRUL İDA ekibi', role: 'Kulübün deniz takımı', text: 'Selam komşular! İnsansız deniz aracımızın havuz testi var ama dümenci hasta. Bir saatliğine kumandaya geçer misin? Karşılığında depodan parça veririz.', choices: [{ label: 'Kumandayı ver, geliyorum', eff: 'mesai harcamaz', value: 1 }, { label: 'Bu hafta olmaz', value: 0 }] }], G);
     if (r) { busy = false; G.save(); G.go('flight', { mission: 'ertugrul' }); return; }
   }
   busy = false; hud(); G.save();
-  if (S.room === 'atolye' && Math.random() < .4) setTimeout(courierVisit, 2500);
+  if (S.room === 'atolye' && Math.random() < .22) setTimeout(courierVisit, 2500);
 }
 
 // ---------- görev dönüşü ----------
@@ -727,10 +798,15 @@ async function afterMission(r) {
   toast(good ? 'Dans tuttu: ' + apply({ morale: 15 }) : 'Mehmet pervaneye çarptı: ' + apply({ morale: -8, budget: -80 }), good ? 'ok' : 'bad');
   S.results.push({ chapter: S.chapter, mission: r.mission, score: r.score, rank: r.rank ?? null });
   const prize = r.prize || 0; if (prize) apply({ budget: prize, xp: r.xp || 20 });
+  if (S.flags.rivalBet === S.chapter && r.rivalBeat != null) {
+    const T = TEAM_STORY[S.team]; S.flags.rivalBet = null;
+    await dialog([{ text: r.rivalBeat ? `İddia senin! ${T.rivalCap} bir gün boyunca KAAN standında çay demledi. Ela hepsini çekti.` : `İddiayı kaybettin. Bir gün boyunca ${T.rival} standında çay demledin. Çayın güzel olduğunu kabul ettiler, en azından.` }], G);
+    toast(r.rivalBeat ? apply({ morale: 15, followers: 120 }) : apply({ morale: -5, xp: 10 }), r.rivalBeat ? 'ok' : '');
+  }
   if (r.mission === 'teknofest' && S.chapter === 3) {
     const key = r.rank <= 3 ? 'best' : r.rank <= 7 ? 'mid' : 'bad', E = ENDINGS[key];
     S.flags.ending = key;
-    await dialog([{ text: `<b style="font-family:Barlow Condensed;font-size:26px">Son: ${E.title}</b><br>${E.text}` },
+    await dialog([...(key !== 'bad' ? [{ text: TEAM_STORY[S.team].finale }] : []), { text: `<b style="font-family:Barlow Condensed;font-size:26px">Son: ${E.title}</b><br>${E.text}` },
       say('gorkem', key === 'best' ? `${S.name}, sen olmasan olmazdı. Atölye bizim!` : 'Bitmedi. Gelecek sezon daha güçlü geleceğiz.'),
       say('mehmet', 'Hikâye bitti mi? O zaman serbest sezon dansı!')], G);
   }
@@ -743,8 +819,12 @@ async function afterMission(r) {
 
 export function drag(game, dx) { W.pan(dx); }
 let goalsT = 0;
+let clockT = 0;
 export function update(game, dt) {
   keyboardMove(dt); W.update(dt);
+  if (!blocked() && S.hour < (S.hourSlot ?? 9) + SLOT_H - .3) S.hour += dt / 40;
+  W.hour = S.hour;
+  if ((clockT += dt) > 2) { clockT = 0; const el = document.querySelector('.hud .clk'); if (el) el.textContent = clock(S.hour); }
   if (S.flags.mehmetMode) { const m = W.get('mehmet'); if (m && !m.path.length) { m.anim.state = 'dance'; m.danceT = 5; } }
   const n = blocked() ? null : nearest(), nid = n ? n.kind + n.id : null;
   W.near = n && n.kind !== 'actor' ? n.id : null;
@@ -769,6 +849,7 @@ export function update(game, dt) {
   }
   if ((goalsT += dt) > 1) { goalsT = 0; if (!blocked()) goalsCard(); }
   gossipTick(dt);
+  if (!blocked()) chatTick(dt, S, G);
 }
 export function draw(game, ctx) { W.draw(ctx); }
 export function resize(game) { W.resize(); }

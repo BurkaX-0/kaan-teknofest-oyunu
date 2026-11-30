@@ -44,6 +44,11 @@ const BEATS = {
     if (r === 'tea') { S.flags.nazmiFriend = true; await dialog([{ who: 'Memur Nazmi Bey', text: 'Tavşan kanı... Valla eskiden SKS\'de de böyle demlerdik. Dilekçeniz olursa bana getirin, kaşeyi bulurum.' }], G); toast('Nazmi Bey artık dostun: dilekçe şansı arttı. ' + apply({ budget: -30 }), 'ok'); }
     if (r === 'cat') { await dialog([{ text: 'Kara kedi metreyi kaptı ve dolabın altına kaçtı. Nazmi Bey 20 dakika metresini aradı, sonra pes edip gitti.' }], G); toast(apply({ morale: 9 }), 'ok'); }
   },
+  'enter:festival': async ({ G, S, say }) => {
+    await dialog([{ text: `${H('TEKNOFEST · Final günü')}<br>14 saatlik otobüs yolculuğundan sonra festival alanı. Davullar, kalabalık, çadırlar. Her yerde drone sesi var.` },
+      say('gorkem', 'Stantları gezin, rakipleri tanıyın, ama jüri çadırını unutmayın. Hazır olunca sol taraftaki pist kapısı.'),
+      say('mehmet', 'Bu kalabalığa bir dans yapmazsam ayıp olur.')], G);
+  },
   'enter:sks': async ({ G, S, say }) => {
     if (S.flags.sawSks) return; S.flags.sawSks = true;
     await dialog([{ text: `${H('SKS Daire Başkanlığı')}<br>Duvarda elle yazılmış bir kâğıt: <b>"ÖDENEK YOKTUR."</b> Sıra numaratörü 147\'de takılı kalmış. Köşede biri uyuyor.` },
@@ -127,5 +132,82 @@ export async function runBeat(ctx, key) {
   const { S } = ctx; const f = BEATS[key];
   if (!f || S.flags['beat_' + key]) return;
   S.flags['beat_' + key] = true;
+  try { await f(ctx); } finally { ctx.hud?.(); ctx.G.save(); }
+}
+
+// ---------- takıma özel bölüm olayları (her bölümün 2. haftası) ----------
+import { TEAM_STORY } from '../data/story.js';
+import { holdGame, angleGame, timing } from '../ui/mini.js';
+const rv = (S, text) => { const T = TEAM_STORY[S.team]; return { who: T.rivalCap, role: T.rivalRole, look: { shirt: '#555', pants: '#2b2f38', hair: '#1a1410' }, text }; };
+const TEAM_BEATS = {
+  KORAL: {
+    1: async ({ G, S, apply, say }) => {
+      const r = await dialog([{ text: `${H('KORAL · Kanca motoru yandı')}<br>Kargo asansörünün motoru duman çıkardı. Kanca yarı yolda takılı kaldı, ucunda Mehmet\'in kalemliği sallanıyor.` },
+        say('ufuk', 'Bende aynı motordan var. Nereden mi? Sormayın.'),
+        rv(S, 'Biz geçen hafta 2 kiloluk paketi 30 cm sapmayla bıraktık. Size de kolay gelsin 😊'),
+        { ...say('gorkem', 'Ne yapıyoruz?'), choices: [{ label: 'Ufuk\'un motorunu tak', eff: '+1 parça · biraz şüpheli', value: 'ufuk' }, { label: 'Yenisini sipariş et', eff: '−₺200 · +25 XP', value: 'buy' }] }], G);
+      if (r === 'ufuk') { toast('Motor çalıştı. Üstünde "Mühendislik Fak. Lab 3" yazıyor: ' + apply({ parts: 1, morale: 4 }), 'ok'); S.flags.ufukMotor = true; }
+      else toast(apply({ budget: -200, xp: 25 }), 'ok');
+    },
+    2: async ({ G, S, apply, say }) => {
+      await dialog([{ text: `${H('KORAL · Çay testi')}<br>Burka bir iddiaya girdi: KORAL dolu bir çay bardağını tek damla dökmeden kampüsün öbür ucuna taşıyabilir mi?` }, say('burka', 'Kargo kargodur. Çay da kargodur. Bardak da öyle. Hadi.')], G);
+      const q = await holdGame(G, { title: 'Çay bardağı taşıma', sub: 'Asansörü dengede tut. Yeşil bantta kalırsa çay dökülmez.', seconds: 6, label: 'DENGELE' });
+      if (q >= 2) { await dialog([say('gorkem', 'Tek damla dökülmedi. Bu videoyu Selin\'e gönderiyoruz.'), rv(S, 'Görüldü.')], G); toast('Çay testi başarılı: ' + apply({ xp: 30, morale: 10, followers: 60 }), 'ok'); S.flags.teamTest = true; }
+      else { await dialog([say('mehmet', 'Çay bana döküldü. Ama sıcak değildi, sorun yok.')], G); toast(apply({ xp: 10, morale: 2 }), ''); }
+    },
+    3: async ({ G, S, apply, say }) => {
+      const r = await dialog([{ text: `${H('KORAL · Kural değişti')}<br>TEKNOFEST kural kitapçığı güncellendi: kargo paketi artık 2 kilo değil, <b>2,5 kilo</b>.` },
+        rv(S, 'Biz zaten 3 kilo için tasarlamıştık. Sürpriz olmadı.'),
+        { ...say('burka', 'Ya kanadı büyütürüz ya gövdeyi hafifletiriz.'), choices: [{ label: 'Kanadı büyüt', eff: '+1 aerodinamik (sınır izin verirse)', value: 'kanat' }, { label: 'Gövdeyi hafiflet', eff: '+1 gövde (sınır izin verirse)', value: 'govde' }] }], G);
+      const k = r === 'kanat' ? 'aero' : 'frame'; if (S.drone[k] < 6) { S.drone[k]++; toast(`Gece boyu çalışıldı: <b>${k === 'aero' ? 'Aerodinamik' : 'Gövde'} Sv. ${S.drone[k]}</b>`, 'ok'); } else toast(apply({ xp: 30 }), 'ok');
+    }
+  },
+  BARLAS: {
+    1: async ({ G, S, apply, say }) => {
+      const r = await dialog([{ text: `${H('BARLAS · Ayaz')}<br>Hava eksi 2 derece. Batarya soğukta yarı kapasitede çalışıyor. Adana\'da eksi 2 olduğunu kimse hatırlamıyor.` },
+        rv(S, 'Trabzon\'da biz bataryaları montun içinde taşıyoruz. Size de öneririm, uşağum.'),
+        { ...say('yigit', 'Bataryayı ısıtmamız lazım.'), choices: [{ label: 'Mehmet\'in atkısını sar', eff: '+moral', value: 'atki' }, { label: 'Isıtıcı ped al', eff: '−₺150 · +25 XP', value: 'ped' }] }], G);
+      if (r === 'atki') { await dialog([say('mehmet', 'Annemin ördüğü atkıydı. Ama BARLAS için olur.')], G); toast(apply({ morale: 10 })); }
+      else toast(apply({ budget: -150, xp: 25 }), 'ok');
+    },
+    2: async ({ G, S, apply, say }) => {
+      await dialog([{ text: `${H('BARLAS · Rüzgâr iddiası')}<br>Temel bir video attı: KTÜ Karadeniz aracı 35 km/s rüzgârda 20 dakika havada kalmış. Burka hemen hesaba oturdu.` }, say('burka', 'Hücum açısını doğru tutarsak biz de kalırız. Tutmazsak... Adana\'da rüzgâr az zaten.')], G);
+      const q = await angleGame(G, { title: 'Rüzgâra karşı açı', sub: 'Rüzgârda havada kalmak için en iyi hücum açısını bul ve sabitle.' });
+      if (q >= 2) { await dialog([say('gorkem', '22 dakika! Temel\'e gönder.'), rv(S, 'Bizim rüzgâr daha sert ama... tebrikler.')], G); toast(apply({ xp: 30, morale: 10, followers: 50 }), 'ok'); S.flags.teamTest = true; }
+      else toast('Araç 6. dakikada pes etti: ' + apply({ xp: 10 }), '');
+    },
+    3: async ({ G, S, apply, say }) => {
+      const r = await dialog([{ text: `${H('BARLAS · Uzun yol')}<br>TEKNOFEST\'te dayanıklılık turu 25 dakikaya çıktı. Batarya paketi yetmeyebilir.` },
+        { ...say('gorkem', 'İki seçenek var.'), choices: [{ label: 'Hücre ekle', eff: '+1 batarya (sınır izin verirse)', value: 'pil' }, { label: 'Otopilotu tasarruf moduna al', eff: '+1 otopilot (sınır izin verirse)', value: 'soft' }] }], G);
+      const k = r === 'pil' ? 'battery' : 'soft'; if (S.drone[k] < 6) { S.drone[k]++; toast(`<b>${k === 'battery' ? 'Batarya' : 'Otopilot'} Sv. ${S.drone[k]}</b>`, 'ok'); } else toast(apply({ xp: 30 }), 'ok');
+    }
+  },
+  BARKAN: {
+    1: async ({ G, S, apply, say }) => {
+      const r = await dialog([{ text: `${H('BARKAN · Tur rekoru')}<br>Kerem İTÜ\'nün yeni tur süresini paylaştı: 38 saniye. Altına "Adana yetişebilirse" yazmış.` },
+        rv(S, 'Alman karbon fiberi, kardeşim. Fark bundan.'),
+        { ...say('yigit', 'Bunu cevapsız bırakmıyoruz.'), choices: [{ label: 'Gece gizli tur denemesi', eff: '−1 parça · +35 XP', value: 'tur' }, { label: 'Önce aracı düzelt', eff: '+15 XP · +moral', value: 'calm' }] }], G);
+      if (r === 'tur') { if (S.parts > 0) toast('41 saniye. Yakın! ' + apply({ parts: -1, xp: 35 }), 'ok'); else toast('Yedek parça yok, deneme iptal. ' + apply({ xp: 10 }), 'warn'); }
+      else toast(apply({ xp: 15, morale: 6 }), 'ok');
+    },
+    2: async ({ G, S, apply, say }) => {
+      await dialog([{ text: `${H('BARKAN · Kapı geçiş antrenmanı')}<br>Atölyenin önüne üç kapı kuruldu: iki tabure ve bir askılık.` }, say('burka', 'Kapıya girerken doğru anda gaz ver. Erken verirsen askılık gider.')], G);
+      const q = await timing(G, { title: 'Kapı geçişi', sub: 'İşaretçi yeşildeyken gaz ver. Üç kapı.', label: 'GAZ', zone: .24, speed: .95 });
+      if (q >= 2) { await dialog([say('gorkem', '36 saniye! Kerem\'e at.'), rv(S, '...ölçüm hatası olabilir.')], G); toast(apply({ xp: 30, morale: 10, followers: 70 }), 'ok'); S.flags.teamTest = true; }
+      else { await dialog([say('ufuk', 'Askılık gitti. O benimdi.')], G); toast(apply({ xp: 10 }), ''); }
+    },
+    3: async ({ G, S, apply, say }) => {
+      const r = await dialog([{ text: `${H('BARKAN · Pervane savaşı')}<br>Final için iki pervane seti var: hızlı ama kırılgan, ya da sağlam ama yavaş.` },
+        rv(S, 'Biz hızlıyı seçtik. Kırılırsa yenisini alırız. Bütçe var bizde 🙃'),
+        { ...say('gorkem', 'Hangisi?'), choices: [{ label: 'Hızlı set', eff: '+1 gövde (sınır izin verirse) · −₺150', value: 'hiz' }, { label: 'Sağlam set', eff: '+20 moral', value: 'saglam' }] }], G);
+      if (r === 'hiz') { apply({ budget: -150 }); if (S.drone.frame < 6) { S.drone.frame++; toast(`<b>Gövde Sv. ${S.drone.frame}</b>`, 'ok'); } }
+      else toast(apply({ morale: 20 }), 'ok');
+    }
+  }
+};
+export async function runTeamBeat(ctx) {
+  const { S } = ctx; if (S.chapter < 1 || S.chapter > 3) return;
+  const key = 'team_' + S.chapter; if (S.flags[key]) return; S.flags[key] = true;
+  const f = TEAM_BEATS[S.team]?.[S.chapter]; if (!f) return;
   try { await f(ctx); } finally { ctx.hud?.(); ctx.G.save(); }
 }
