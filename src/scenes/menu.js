@@ -3,7 +3,6 @@ import { h, layer, panel, toast, removeLayer } from '../ui/ui.js';
 import { listSlots, latestSlot, loadSlot, deleteSlot, newGameState, saveSlot, saveSettings, SLOTS, DIFFICULTY } from '../core/state.js';
 import { TEAMS } from '../data/characters.js';
 import { populate } from './cast.js';
-import { seenIntro } from './cinematic.js';
 
 let t = 0;
 export function enter(game) {
@@ -65,8 +64,7 @@ function newGame(game) {
     if (slot < 0) { err.textContent = 'Kayıt yuvaları dolu. "Kayıtlar"dan birini sil.'; return; }
     const st = newGameState(name, team, diff, gender); saveSlot(slot, st);
     removeLayer('panel');
-    if (!seenIntro()) { game.slot = slot; game.state = st; game.audio.click(); game.go('cinematic'); }
-    else start(game, slot, st);
+    { game.slot = slot; game.state = st; game.audio.click(); game.go('cinematic'); }
   };
   input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   panel({ tape: 'Yeni üye kaydı', title: 'Kulübe hoş geldin', sub: 'Atölyeye girmeden önce birkaç bilgi lazım.',
