@@ -320,7 +320,7 @@ function nearest() {
   const pl = W.get('player'); if (!pl) return null; let best = null, bd = 1e9;
   for (const p of W.room.props) { if (!p.station) continue; const [a, b, w, d] = p.fp; const dx = Math.max(a - pl.x, 0, pl.x - (a + w)), dy = Math.max(b - pl.y, 0, pl.y - (b + d)), dd = Math.hypot(dx, dy); if (dd < .8 && dd < bd) { bd = dd; best = { kind: 'prop', id: p.id, label: p.station.label }; } }
   for (const [id, D0] of Object.entries(W.room.doors)) { const dd = Math.hypot(pl.x - (D0.stand[0] + .5), pl.y - (D0.stand[1] + .5)); if (dd < .9 && dd < bd) { bd = dd; best = { kind: 'door', id, label: D0.label }; } }
-  for (const a of W.actors) { if (a === pl) continue; const dd = Math.hypot(pl.x - a.x, pl.y - a.y); if (dd < 1.3 && dd < bd) { bd = dd; best = { kind: 'actor', id: a.id, label: a.name, a }; } }
+  for (const a of W.actors) { if (a === pl) continue; const dd = Math.hypot(pl.x - a.x, pl.y - a.y); if (dd < (a.reach || 1.3) && dd < bd) { bd = dd; best = { kind: 'actor', id: a.id, label: a.name, a }; } }
   return best;
 }
 function interact() {
@@ -387,7 +387,11 @@ function station(id) {
     yon: () => dialog([{ who: 'Yön tabelası', text: '⬅ Havacılık ve Uzay Bilimleri Fakültesi<br>➡ Bilgisayar ve Bilişim Fakültesi<br>⬅ Mimarlık ve Tasarım Fakültesi<br>➡ Kütüphane<br><span style="color:#6d6656">Altında elle eklenmiş bir ok: "KAAN atölyesi ➜ çay burada"</span>' }], G),
     ring: () => rideHome(),
     sit: () => dialog([{ who: 'Sit alanı', text: 'Kampüsün ortasında korunan antik bir alan. Etrafı kırmızı direklerle çevrili. Tabelada "Dokunmayınız" yazıyor.<br><span style="color:#6d6656">Burka bir keresinde buradaki bir taşın aerodinamik olduğunu iddia etmişti.</span>' }], G),
-    oi_banko: () => askDocument(),
+    oi_banko: () => panel({ tape: 'Öğrenci İşleri', title: 'Banko', sub: 'Sevim Hanım ile Nurten Hanım ekrana bakıyor. Seni gördüler. Görmemiş gibi yapıyorlar.', actions: [
+      { label: 'Yarışma izin yazısı iste', sub: S.flags.docGot ? 'zaten aldın' : 'ısrar gerekebilir', onClick: () => askDocument() },
+      { label: 'Sevim Hanım\'a bir şey sor', onClick: () => talk(W.get('memure1')) },
+      { label: 'Nurten Hanım\'a bir şey sor', onClick: () => talk(W.get('memure2')) },
+      { label: 'Kapat', cls: 'ghost' }] }),
     araba: () => locked('sanayi') ? toast('Bahakan: "Araba muayeneden çıkınca. ' + lockMsg('sanayi') + '"', 'warn') : W.get('bahakan') ? talk(W.get('bahakan')) : toast('Bahakan arabanın yanında değil.', ''),
     kantin: () => panel({ tape: 'Yemekhane', title: 'Yemekhane ve Hüseyin Abi\'nin tezgâhı', sub: `Saat ${clock(S.hour)}. Öğle yemeği 11.30–14.30 arası. Yanındaki tost makinesi 2009'dan beri kapanmadı.`, actions: [
       isLunch() ? { label: 'Yemekhane kuyruğuna gir', sub: `${fmt(25)} · 1 mesai · +moral`, onClick: () => lunch() } : { label: 'Yemekhane kapalı', sub: S.hour < 11.5 ? 'Öğle arası 11.30\'da başlıyor.' : 'Öğle arası bitti. Yarın erken gel.', cls: 'ghost' },

@@ -208,3 +208,13 @@ button.stat { cursor: pointer; color: inherit; }
 .cine .dots i.on { background: #e0b21c; }
 @media (max-width: 700px) { .cine .cap h2 { font-size: 23px; } .cine .cap p { font-size: 14px; } .cine .cap { bottom: calc(13vh + var(--safe-b)); } }
 #ui > .cine { pointer-events: none; }
+/* bildirim katmanları: toast her zaman en üstte, hedef kartının altında kalmasın */
+#ui > .toasts { z-index: 50; }
+/* grup mesajı: konuşma/panel/oyun açıkken gizle; etkileşim ipucu varken yukarı kaydır */
+#ui:has(> [data-layer=dialog]) > .wa, #ui:has(> [data-layer=panel]) > .wa, #ui:has(> [data-layer=event]) > .wa, #ui:has(> [data-layer=cine]) > .wa { display: none; }
+#ui:has(> [data-layer=near]) > .wa { bottom: calc(112px + var(--safe-b)); }
+@media (max-width: 700px) {
+  .toasts { top: calc(58px + var(--safe-t)); }
+  .wa { left: 10px; right: 10px; width: auto; bottom: calc(76px + var(--safe-b)); }
+  .wa .wab { font-size: 13px; padding: 6px 10px 8px; }
+}

@@ -86,7 +86,7 @@ export function populate(world, state, roomId = 'atolye', at = null) {
   if (roomId !== 'atolye') {
     for (const [id, p] of Object.entries(PEOPLE)) if (p.room === roomId) world.add({ id, name: p.name, role: p.role, look: p.look, home: p.home, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.6, brain: wander });
     if (roomId === 'festival') festivalCrew(world, state);
-    for (const p of EXTRAS[roomId] || []) { const a = world.add({ id: p.id, name: p.name, role: p.role, look: p.look, home: p.home, lines: p.lines, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.4, brain: p.still ? idleOnly : wander }); a.anim.facing = p.still ? -1 : 1; if (p.look.item === 'phone') a.anim.state = 'phone'; }
+    for (const p of EXTRAS[roomId] || []) { const a = world.add({ id: p.id, name: p.name, role: p.role, look: p.look, home: p.home, lines: p.lines, reach: p.reach, x: p.home[0] + .5, y: p.home[1] + .5, speed: 1.4, brain: p.still ? idleOnly : wander }); a.anim.facing = p.still ? -1 : 1; if (p.look.item === 'phone') a.anim.state = 'phone'; }
     if (state) { const st = at || world.room.start; const pl = world.add({ id: 'player', name: state.name, look: playerLook(state.team, state.gender), x: st[0], y: st[1], speed: 2.6 }); world.follow = pl; }
     return world;
   }

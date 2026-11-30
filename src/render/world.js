@@ -235,10 +235,22 @@ export class World {
     ctx.strokeStyle = `rgba(224,178,28,${pulse + .3})`; ctx.lineWidth = 2; P.path([I(i + .1, j + .1), I(i + .9, j + .1), I(i + .9, j + .9), I(i + .1, j + .9)]); ctx.stroke();
   }
   drawBubble(ctx, x, y, text) {
-    ctx.font = '600 11px Barlow, sans-serif'; const w = Math.min(160, ctx.measureText(text).width + 14);
-    ctx.fillStyle = 'rgba(243,239,230,.96)'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 22, w, 20, 6); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - 4, y - 2); ctx.lineTo(x, y + 4); ctx.lineTo(x + 4, y - 2); ctx.fill();
-    ctx.fillStyle = '#16140f'; ctx.textAlign = 'center'; ctx.fillText(text, x, y - 8, 150); ctx.textAlign = 'start';
+    ctx.font = '600 11px Barlow, sans-serif';
+    const maxW = 150, words = String(text).split(' '), lines = [];
+    let cur = '';
+    for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = wd; } else cur = t; }
+    if (cur) lines.push(cur);
+    if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].replace(/\s*\S*$/, '') + '…'; }
+    const w = Math.min(maxW, Math.max(...lines.map(l => ctx.measureText(l).width))) + 14, hh = lines.length * 13 + 7;
+    // ekranın içinde tut (kuyruk konuşana bakmaya devam eder)
+    const [lo] = this.toWorld(6, 0), [hi] = this.toWorld(this.g.vw - 6, 0);
+    const bx = Math.max(lo, Math.min(hi - w, x - w / 2));
+    ctx.fillStyle = 'rgba(243,239,230,.96)'; ctx.beginPath(); ctx.roundRect(bx, y - hh - 2, w, hh, 6); ctx.fill();
+    const tx = Math.max(bx + 8, Math.min(bx + w - 8, x));
+    ctx.beginPath(); ctx.moveTo(tx - 4, y - 2); ctx.lineTo(tx, y + 4); ctx.lineTo(tx + 4, y - 2); ctx.fill();
+    ctx.fillStyle = '#16140f'; ctx.textAlign = 'center';
+    lines.forEach((l, i) => ctx.fillText(l, bx + w / 2, y - hh + 10 + i * 13));
+    ctx.textAlign = 'start';
   }
   // ekran noktasında ne var?
   pick(sx, sy) {

@@ -32,8 +32,8 @@ export const EXTRAS = {
     { id: 'ogrenci3', name: 'Bekçi Rıza', role: 'Hurdalık nöbetçisi', look: { shirt: '#4a5a3a', coat: '#3d4a30', pants: '#2b2f38', hair: '#555', hairStyle: 'cap' }, home: [9, 12] }
   ],
   ogrenci: [
-    { id: 'memure1', name: 'Sevim Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#b5476b', coat: '#7a3b4f', pants: '#2b2f38', hair: '#4a2a1a', hairStyle: 'long', glasses: true }, home: [3, 0], still: true },
-    { id: 'memure2', name: 'Nurten Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#d9c27a', coat: '#5a6b3a', pants: '#2b2f38', hair: '#2a1d14', hairStyle: 'curly' }, home: [5, 0], still: true },
+    { id: 'memure1', name: 'Sevim Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#b5476b', coat: '#7a3b4f', pants: '#2b2f38', hair: '#4a2a1a', hairStyle: 'long', glasses: true }, home: [3, 0], still: true, reach: 2.9 },
+    { id: 'memure2', name: 'Nurten Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#d9c27a', coat: '#5a6b3a', pants: '#2b2f38', hair: '#2a1d14', hairStyle: 'curly' }, home: [5, 0], still: true, reach: 2.9 },
   ],
   festival: [
     { id: 'f_cocuk', name: 'Minik ziyaretçi', role: 'Büyüyünce drone olacak', look: { shirt: '#f3c043', pants: '#2f5f9e', hair: '#3a2a1c', scale: .62 }, home: [4, 7], lines: ['Bu uçuyor mu {abi}? Gerçekten mi? Bir daha uçur!', 'Benim de dronum var. Plastik. Pervanesi yok. Ama uçuyor, kafamda.'] },
