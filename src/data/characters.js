@@ -33,7 +33,6 @@ export const EXTRAS = {
   ogrenci: [
     { id: 'memure1', name: 'Sevim Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#b5476b', coat: '#7a3b4f', pants: '#2b2f38', hair: '#4a2a1a', hairStyle: 'long', glasses: true }, home: [3, 0], still: true },
     { id: 'memure2', name: 'Nurten Hanım', role: 'Öğrenci İşleri memuru', look: { shirt: '#d9c27a', coat: '#5a6b3a', pants: '#2b2f38', hair: '#2a1d14', hairStyle: 'curly' }, home: [5, 0], still: true },
-    { id: 'kuyruk1', name: 'Sırada bekleyen öğrenci', role: 'Transkript bekliyor', look: { shirt: '#3a6b8f', pants: '#2b2f38', hair: '#1a1410', item: 'phone' }, home: [5, 4], still: true }
   ],
   sks: [
     { id: 'sksbaskan', name: 'SKS Daire Başkanı', role: 'Ödenek bekçisi', look: { shirt: '#f1efe8', coat: '#3b3f46', tie: '#1d3d5c', pants: '#2b2f38', hair: '#bbb', hairStyle: 'buzz', glasses: true }, home: [6, 0], still: true },
