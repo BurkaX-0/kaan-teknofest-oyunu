@@ -25,7 +25,10 @@ export class World {
   resize() {
     const { vw, vh, dpr } = this.g, B = this.B;
     const fit = Math.min(vw / (B.x1 - B.x0), (vh - 30) / (B.y1 - B.y0));
-    this.zoom = vw < vh ? Math.min(1.15, Math.max(fit, vh * .7 / 485)) : Math.min(1.6, fit);
+    const bw = B.x1 - B.x0, bh = B.y1 - B.y0;
+    if (vw < vh) this.zoom = Math.min(1.15, Math.max(fit, (vh - 190) / bh));
+    else if (vw >= 900) this.zoom = Math.min(1.6, (vh - 30) / bh, Math.max(1.0, (vw - 560) / bw));
+    else this.zoom = Math.min(1.6, fit);
     const key = this.room.id + ':' + this.zoom.toFixed(3) + ':' + dpr;
     this.baked = this.cache[key] || (this.cache[key] = bakeRoom(this.room, this.zoom, dpr, this.g.assets));
   }
@@ -146,13 +149,15 @@ export class World {
       const dist = pl ? Math.hypot(a.x - pl.x, a.y - pl.y) : 0, goal = this.goals?.has(a.id);
       if (goal && !near) this.drawBang(ctx, wx, wy - 96 * (a.look?.scale || 1) - (a.bubble ? 26 : 0), '!');
       if (dist > 2.4 && !near) continue;
-      const label = a.kind === 'cat' ? 'Kedi' : a.name.split(' ')[0];
-      ctx.font = `${near ? 700 : 600} ${near ? 11 : 9.5}px Barlow, sans-serif`;
-      const w = ctx.measureText(label).width + 10, y = wy + 9;
-      ctx.fillStyle = near ? 'rgba(243,239,230,.97)' : 'rgba(24,22,18,.62)';
-      ctx.beginPath(); ctx.roundRect(wx - w / 2, y, w, near ? 15 : 13, 6); ctx.fill();
-      ctx.fillStyle = near ? '#16140f' : 'rgba(243,239,230,.92)'; ctx.fillText(label, wx, y + (near ? 11 : 9.6));
-      if (near && a.role) { ctx.font = '500 9px Barlow, sans-serif'; ctx.fillStyle = 'rgba(243,239,230,.85)'; ctx.fillText(a.role, wx, y + 26); }
+      ctx.textAlign = 'center';
+      const label = a.kind === 'cat' ? 'Kedi' : near ? a.name : a.name.split(' ')[0], role = near && a.role ? a.role : '';
+      ctx.font = `${near ? 700 : 600} ${near ? 11 : 9.5}px Barlow, sans-serif`; let w = ctx.measureText(label).width;
+      if (role) { ctx.font = '500 9px Barlow, sans-serif'; w = Math.max(w, ctx.measureText(role).width); }
+      w += 12; const y = wy + 9, hh = role ? 26 : near ? 15 : 13;
+      ctx.fillStyle = near ? (goal ? 'rgba(224,178,28,.97)' : 'rgba(243,239,230,.97)') : 'rgba(24,22,18,.62)';
+      ctx.beginPath(); ctx.roundRect(wx - w / 2, y, w, hh, 6); ctx.fill();
+      ctx.font = `${near ? 700 : 600} ${near ? 11 : 9.5}px Barlow, sans-serif`; ctx.fillStyle = near ? '#16140f' : 'rgba(243,239,230,.92)'; ctx.fillText(label, wx, y + (near ? 11 : 9.6));
+      if (role) { ctx.font = '500 9px Barlow, sans-serif'; ctx.fillStyle = '#5d5747'; ctx.fillText(role, wx, y + 22); }
     }
     ctx.textAlign = 'start';
   }

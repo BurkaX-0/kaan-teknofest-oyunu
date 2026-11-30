@@ -87,16 +87,19 @@ function hud() {
   const ap = h('span', { class: 'ap', 'aria-label': `${S.ap} mesai kaldı` }, Array.from({ length: S.apMax }, (_, i) => h('i', { class: i < S.ap ? '' : 'off' })));
   layer('hud', h('div', { class: 'hud' },
     h('div', { class: 'stats' },
-      h('div', { class: 'stat week' }, h('span', { class: 'k' }, chapterName(S).split(' · ')[0]), `${S.week}. hafta`, ap),
-      h('button', { class: 'stat', title: 'Para nereden gelir?', onclick: () => moneyPanel() }, h('span', { class: 'k' }, 'Bütçe'), fmt(S.budget), h('span', { class: 'k', style: 'color:#e0b21c' }, 'ⓘ')),
-      h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Moral'), h('span', { style: `color:${moraleCol}` }, S.morale)),
-      h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Parça'), S.parts)),
-    h('button', { class: 'iconbtn', 'aria-label': 'Nasıl oynanır', onclick: () => help() }, '?'),
-    h('button', { class: 'iconbtn', 'aria-label': 'Hikâye ve başarımlar', onclick: () => storyPanel() }, '📖'),
-    h('button', { class: 'iconbtn', 'aria-label': 'Araç (hangar)', onclick: () => status() }, '🛸'),
+      h('div', { class: 'stat week' }, h('span', { class: 'k' }, chapterName(S).split(' · ')[0]), h('span', { class: 'wk' }, `${S.week}. hafta`), ap),
+      h('button', { class: 'stat', title: 'Para nereden gelir?', 'aria-label': 'Bütçe, para nereden gelir', onclick: () => moneyPanel() }, h('span', { class: 'k' }, 'Bütçe'), h('span', { class: 'ic' }, '💰'), fmt(S.budget), h('span', { class: 'k', style: 'color:#e0b21c' }, 'ⓘ')),
+      h('div', { class: 'stat', 'aria-label': 'Moral' }, h('span', { class: 'k' }, 'Moral'), h('span', { class: 'ic' }, '🙂'), h('span', { style: `color:${moraleCol}` }, S.morale)),
+      h('div', { class: 'stat', 'aria-label': 'Yedek parça' }, h('span', { class: 'k' }, 'Parça'), h('span', { class: 'ic' }, '⚙️'), S.parts)),
+    h('button', { class: 'iconbtn wide', 'aria-label': 'Nasıl oynanır', onclick: () => help() }, '?'),
+    h('button', { class: 'iconbtn wide', 'aria-label': 'Hikâye ve başarımlar', onclick: () => storyPanel() }, '📖'),
+    h('button', { class: 'iconbtn wide', 'aria-label': 'Araç (hangar)', onclick: () => status() }, '🛸'),
     h('button', { class: 'iconbtn', 'aria-label': 'Menü', onclick: () => pauseMenu() }, '☰')));
   goalsCard(); storyCard(); checkAch();
   layer('dock', h('div', { class: 'dock' },
+    h('button', { class: 'iconbtn narrow', 'aria-label': 'Nasıl oynanır', onclick: () => help() }, '?'),
+    h('button', { class: 'iconbtn narrow', 'aria-label': 'Hikâye ve başarımlar', onclick: () => storyPanel() }, '📖'),
+    h('button', { class: 'iconbtn narrow', 'aria-label': 'Araç (hangar)', onclick: () => status() }, '🛸'),
     h('button', { class: 'btn ' + (S.ap <= 0 ? 'red flash' : 'ghost'), style: 'background:' + (S.ap <= 0 ? '' : 'rgba(24,22,18,.85)'), onclick: () => endWeek() }, 'Haftayı bitir')));
 }
 
@@ -113,12 +116,15 @@ function objectives() {
   }
   const ready = S.week > ch.weeks;
   L.push(ready ? { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: 'atölyedeki uçuş alanı kapısı', ids: ['ucus', 'atolye'], hot: true } : { t: `${missionLabel(ch.mission)}`, sub: `${ch.weeks - S.week + 1} hafta sonra`, ids: [] });
-  const costs = Object.keys(UPG).filter(k => S.drone[k] < 6).map(k => upgCost(k, S.drone[k])), minCost = costs.length ? Math.min(...costs) : 1e9;
+  const avail = Object.keys(UPG).filter(k => S.drone[k] < cap() && !(UPG_FEATURE[k] && locked(UPG_FEATURE[k])));
+  const costs = avail.map(k => upgCost(k, S.drone[k])), minCost = costs.length ? Math.min(...costs) : 1e9;
   if (S.ap === 0) L.push({ t: 'Mesai bitti', sub: 'Haftayı bitir düğmesine bas', ids: [], hot: true });
-  if (S.morale < 35) L.push({ t: 'Moral düşük', sub: 'çay, kanepe, Mehmet\'in dansı, Yiğit\'in konuşması', ids: ['cay', 'kanepe', 'mehmet'] });
-  if (S.parts < 1) L.push({ t: 'Yedek parça yok', sub: '3D yazıcı, lazer CNC, Bahakan\'ın arabası ya da hurdalık', ids: ['yazici', 'cnc', 'cikis', 'araba', 'hurdalik'] });
-  if (S.budget < minCost) L.push({ t: 'Para lazım', sub: 'Görkem ile sponsor, Ela ile vlog, SKS binasında dilekçe', ids: ['baskan', 'ela', 'cikis', 'sks', 'memur', 'gorkem'] });
-  if (S.budget >= minCost && S.parts >= 1 && S.ap > 0) L.push({ t: 'Aracı geliştir', sub: 'gövde, otopilot, aerodinamik ya da batarya', ids: ['montaj', 'yazilim', 'aero', 'ada'] });
+  if (S.morale < 35) L.push({ t: 'Moral düşük', sub: 'çay, kanepe, Mehmet\'in dansı' + (locked('yigit') ? '' : ', Yiğit\'in konuşması'), ids: ['cay', 'kanepe', 'mehmet'] });
+  if (S.parts < 1) { const late = !locked('sanayi'); L.push({ t: 'Yedek parça yok', sub: late ? '3D yazıcı, lazer CNC, Bahakan\'ın arabası ya da hurdalık' : '3D yazıcı ya da lazer CNC', ids: late ? ['yazici', 'cnc', 'cikis', 'araba', 'hurdalik'] : ['yazici', 'cnc'] }); }
+  if (S.budget < minCost) { const sp = !locked('sponsor'); L.push({ t: 'Para lazım', sub: (sp ? 'Görkem ile sponsor, ' : '') + 'Ela ile vlog, ocak nöbeti, SKS binasında dilekçe', ids: [...(sp ? ['baskan', 'gorkem'] : []), 'ela', 'cay', 'cikis', 'sks', 'memur'] }); }
+  const STN = { frame: 'montaj', soft: 'yazilim', aero: 'aero', battery: 'ada' };
+  if (avail.length && S.budget >= minCost && S.parts >= 1 && S.ap > 0) L.push({ t: 'Aracı geliştir', sub: avail.map(k => UPG[k].label.toLocaleLowerCase('tr')).join(', '), ids: avail.map(k => STN[k]) });
+  if (!avail.length && S.ap > 0) L.push({ t: 'Araç bu bölümün sınırında', sub: 'XP topla, para biriktir, antrenman uçuşu yap', ids: ['ucus'] });
   return L;
 }
 function goalsCard() {

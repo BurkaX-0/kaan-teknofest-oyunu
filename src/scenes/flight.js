@@ -65,12 +65,12 @@ function ui() {
 function stats() {
   const el = document.getElementById('fstats'); if (!el) return;
   const bc = st.battery < 25 ? '#ff8a73' : st.battery < 50 ? '#f3c043' : '#9fe0a8', hc = st.hp < 40 ? '#ff8a73' : '#f3efe6';
-  el.innerHTML = `<div class="stat week"><span class="k">${M.name}</span>${TEAMS[S.team].vehicle}</div>
-  <div class="stat"><span class="k">${M.boat ? 'Şamandıra' : 'Kapı'}</span>${st.gates}/${M.gates}</div>
-  ${M.targets ? `<div class="stat"><span class="k">Tarama</span>${st.scans}/${M.targets}</div>` : ''}
-  ${M.drops ? `<div class="stat"><span class="k">Kargo</span>${st.drops.length}/${M.drops}</div>` : ''}
-  <div class="stat"><span class="k">Batarya</span><span style="color:${bc}">%${Math.max(0, Math.round(st.battery))}</span></div>
-  <div class="stat"><span class="k">Gövde</span><span style="color:${hc}">${Math.max(0, Math.round(st.hp))}</span></div>`;
+  el.innerHTML = `<div class="stat week fl"><span class="k">${M.name}</span>${TEAMS[S.team].vehicle}</div>
+  <div class="stat"><span class="k">${M.boat ? 'Şamandıra' : 'Kapı'}</span><span class="ic">🚧</span>${st.gates}/${M.gates}</div>
+  ${M.targets ? `<div class="stat"><span class="k">Tarama</span><span class="ic">📷</span>${st.scans}/${M.targets}</div>` : ''}
+  ${M.drops ? `<div class="stat"><span class="k">Kargo</span><span class="ic">📦</span>${st.drops.length}/${M.drops}</div>` : ''}
+  <div class="stat"><span class="k">Batarya</span><span class="ic">🔋</span><span style="color:${bc}">%${Math.max(0, Math.round(st.battery))}</span></div>
+  <div class="stat"><span class="k">Gövde</span><span class="ic">🛡️</span><span style="color:${hc}">${Math.max(0, Math.round(st.hp))}</span></div>`;
 }
 function pause() {
   if (hasLayer('panel') || st.done) return; st.paused = true;
@@ -159,7 +159,7 @@ const GROUND = { kampus: ['#7d9a4f', '#86a356'], odtu: ['#8a9c5a', '#93a663'], f
 export function draw(game, ctx) {
   if (!st) return;
   const W = game.vw, H = game.vh, dpr = game.dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const camX = st.x * .8, camY = st.y + 2.4, camZ = st.z - 10, hor = H * .42 - st.pitch * 120, f = Math.min(W, H * 1.4) * F;
+  const portrait = H > W * 1.1, camX = st.x * .8, camY = st.y + 2.4, camZ = st.z - 10, hor = H * (portrait ? .36 : .42) - st.pitch * 120, f = (portrait ? H * .95 : Math.min(W, H * 1.4)) * F;
   const P = (x, y, z) => { const dz = z - camZ; if (dz < .5) return null; return [W / 2 + (x - camX) / dz * f, hor + (camY - y) / dz * f, f / dz]; };
   // gökyüzü
   const sk = SKY[M.weather], g1 = ctx.createLinearGradient(0, 0, 0, hor); g1.addColorStop(0, sk[0]); g1.addColorStop(1, sk[1]); ctx.fillStyle = g1; ctx.fillRect(0, 0, W, hor + 2);
