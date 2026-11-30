@@ -1,6 +1,6 @@
 // İzometrik atölye: yürüme, istasyonlar, karakterler, hafta döngüsü
 import { h, layer, panel, dialog, toast, fmt, hasLayer, removeLayer } from '../ui/ui.js';
-import { timing, mehmetDance, ufukAlarm, yusufReels, holdGame, angleGame, balanceGame, sequenceGame, wiresGame } from '../ui/mini.js';
+import { timing, mehmetDance, ufukAlarm, yusufReels, holdGame, angleGame, balanceGame, sequenceGame, wiresGame, sneakGame } from '../ui/mini.js';
 import { populate, APPROACH } from './cast.js';
 import { PEOPLE, TEAMS } from '../data/characters.js';
 import { CHAPTERS, TURKHAN_POSTCARDS, ENDINGS } from '../data/story.js';
@@ -35,7 +35,7 @@ export function enter(game, params = {}) {
   game.audio.setMode('atolye');
   const room = params.result ? 'atolye' : (S.room || 'atolye'); S.room = room;
   if (W.room.id !== room) W.setRoom(room);
-  populate(W, S, room); W.showMarkers = true; keys = {};
+  populate(W, S, room); restoreBox(); W.showMarkers = true; keys = {};
   hud();
   if (params.result) afterMission(params.result);
   else if (!S.flags['intro' + S.chapter] && S.chapter < CHAPTERS.length) setTimeout(() => playIntro(), 400);
@@ -49,7 +49,7 @@ async function travel(to, arriveDoor) {
   await new Promise(r => setTimeout(r, 260));
   S.room = to; W.setRoom(to);
   const d = W.room.doors[arriveDoor]; const st = d ? [d.stand[0] + .5 + (d.stand[0] === 0 ? .4 : 0), d.stand[1] + .5 + (d.stand[1] === 0 ? .4 : 0)] : null;
-  populate(W, S, to, st); W.cam.x = W.cam.tx = W.tileToWorld(...(st || W.room.start))[0];
+  populate(W, S, to, st); restoreBox(); W.cam.x = W.cam.tx = W.tileToWorld(...(st || W.room.start))[0];
   fade.style.opacity = 0; setTimeout(() => removeLayer('fade'), 300);
   busy = false; hud(); G.save();
   toast(`📍 <b>${W.room.name}</b>`, '');
@@ -75,6 +75,7 @@ function spend(n = 1) {
 }
 async function afterAction() {
   hud(); G.save();
+  if (S.room === 'atolye' && Math.random() < .08) setTimeout(courierVisit, 1200);
   const r = await randomInterrupt(G, S, { apply, say });
   if (S.ap <= 0) setTimeout(() => toast('Mesai bitti. Haftayı bitirebilirsin.', 'warn'), 600);
   return r;
@@ -118,9 +119,10 @@ function objectives() {
   L.push(ready ? { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: 'atölyedeki uçuş alanı kapısı', ids: ['ucus', 'atolye'], hot: true } : { t: `${missionLabel(ch.mission)}`, sub: `${ch.weeks - S.week + 1} hafta sonra`, ids: [] });
   const avail = Object.keys(UPG).filter(k => S.drone[k] < cap() && !(UPG_FEATURE[k] && locked(UPG_FEATURE[k])));
   const costs = avail.map(k => upgCost(k, S.drone[k])), minCost = costs.length ? Math.min(...costs) : 1e9;
-  if (S.ap === 0) L.push({ t: 'Mesai bitti', sub: 'Haftayı bitir düğmesine bas', ids: [], hot: true });
+  if (S.ap === 0) L.push({ t: 'Mesai bitti', sub: 'Haftayı bitir ya da kampüsten ringe binip yurda dön', ids: ['ring', 'cikis'], hot: true });
+  if (S.flags.meetWk !== S.chapter + ':' + S.week) L.push({ t: 'Haftalık toplantı', sub: 'toplantı masası ya da Görkem', ids: ['toplanti'] });
   if (S.morale < 35) L.push({ t: 'Moral düşük', sub: 'çay, kanepe, Mehmet\'in dansı' + (locked('yigit') ? '' : ', Yiğit\'in konuşması'), ids: ['cay', 'kanepe', 'mehmet'] });
-  if (S.parts < 1) { const late = !locked('sanayi'); L.push({ t: 'Yedek parça yok', sub: late ? '3D yazıcı, lazer CNC, Bahakan\'ın arabası ya da hurdalık' : '3D yazıcı ya da lazer CNC', ids: late ? ['yazici', 'cnc', 'cikis', 'araba', 'hurdalik'] : ['yazici', 'cnc'] }); }
+  if (S.parts < 1) { const late = !locked('sanayi'); L.push({ t: 'Yedek parça yok', sub: late ? '3D yazıcı, Bahakan\'ın arabası ya da hurdalık' : '3D yazıcı ya da toplantıda araç odağı', ids: late ? ['yazici', 'cikis', 'araba', 'hurdalik'] : ['yazici', 'kargo'] }); }
   if (S.budget < minCost) { const sp = !locked('sponsor'); L.push({ t: 'Para lazım', sub: (sp ? 'Görkem ile sponsor, ' : '') + 'Ela ile vlog, ocak nöbeti, SKS binasında dilekçe', ids: [...(sp ? ['baskan', 'gorkem'] : []), 'ela', 'cay', 'cikis', 'sks', 'memur'] }); }
   const STN = { frame: 'montaj', soft: 'yazilim', aero: 'aero', battery: 'ada' };
   if (avail.length && S.budget >= minCost && S.parts >= 1 && S.ap > 0) L.push({ t: 'Aracı geliştir', sub: avail.map(k => UPG[k].label.toLocaleLowerCase('tr')).join(', '), ids: avail.map(k => STN[k]) });
@@ -345,8 +347,7 @@ async function doUpgrade(k) {
   if (S.morale < 8) return toast('Ekipte kimsenin hali yok. Önce moral topla.', 'bad');
   if (!spend(1)) return;
   busy = true;
-  const q = await ({ frame: () => timing(G, UPG.frame.mini), soft: () => holdGame(G, { title: 'PID ayarı', sub: 'Basılı tut: motor gücü artar. Salınımı yeşil bantta tut.' }), aero: () => S.flags.tunnelTested ? Promise.resolve(3) : angleGame(G), battery: () => balanceGame(G) })[k]();
-  if (k === 'aero' && S.flags.tunnelTested) { S.flags.tunnelTested = false; toast('Rüzgâr tüneli verisi sayesinde kanat ilk denemede tuttu.', 'ok'); }
+  const q = await ({ frame: () => timing(G, UPG.frame.mini), soft: () => holdGame(G, { title: 'PID ayarı', sub: 'Basılı tut: motor gücü artar. Salınımı yeşil bantta tut.' }), aero: () => angleGame(G), battery: () => balanceGame(G) })[k]();
   const chance = [.4, .68, .88, 1][q] * (S.morale < 30 ? .85 : 1);
   if (Math.random() < chance) {
     S.drone[k]++; apply({ budget: -cost, parts: -need, morale: -6, xp: 10 + q * 3 }); G.audio.ok();
@@ -367,18 +368,19 @@ function station(id) {
     ada: () => panel({ tape: 'Parça masası', title: 'Batarya ve parçalar', sub: `Depoda <b>${S.parts}</b> yedek parça var.`, actions: [upgradeAction('battery'), ...(S.coat.length >= 3 ? [{ label: 'Ufuk\'un montunu silkele', sub: 'Bir şeyler şıngırdıyor...', onClick: () => shakeCoat() }] : []), { label: 'Kapat', cls: 'ghost' }] }),
     yazici: () => panel({ tape: '3D yazıcı', title: 'Parça bas', sub: '8 saatlik baskı. Sabah tabla ya parça dolu olur ya spagetti.', actions: [{ label: 'Parça bas', sub: `${fmt(80)} filament · 1 mesai`, onClick: () => printPart() }, { label: 'Kapat', cls: 'ghost' }] }),
     baskan: () => talk(W.get('gorkem')),
-    cnc: () => panel({ tape: 'Lazer CNC', title: 'Kaburga kes', sub: 'KORAL\'ın kaburgaları burada kesildi. Komutları doğru girersen kontrplaktan 2 parça çıkar.', actions: [
-      { label: 'Parça kes', sub: `${fmt(120)} malzeme · 1 mesai · hafıza oyunu`, onClick: () => cncCut() }, { label: 'Kapat', cls: 'ghost' }] }),
-    tunel: () => panel({ tape: 'Rüzgâr tüneli', title: 'Kanadı test et', sub: 'Duman çizgileri kanadın üstünde ayrılmaya başlıyorsa açı fazla. Doğru açıyı bulursan bir sonraki aerodinamik geliştirme garanti tutar.', actions: [
-      locked('aero') ? { label: 'Henüz kilitli', sub: lockMsg('aero'), cls: 'ghost' } : { label: 'Test başlat', sub: '1 mesai · +XP', onClick: () => tunnelTest() }, { label: 'Kapat', cls: 'ghost' }] }),
     kompozit: () => panel({ tape: 'Kompozit masası', title: 'Karbon serme', sub: 'Karbon kumaş, reçine ve vakum torbası. Vakumu sabit tutarsan gövde bir sonraki uçuşta daha dayanıklı olur.', actions: [
       { label: 'Vakumla', sub: `${fmt(90)} reçine · 1 mesai · +gövde dayanıklılığı (1 uçuş)`, onClick: () => composite() }, { label: 'Kapat', cls: 'ghost' }] }),
+    kupa: () => { const r = S.results; panel({ tape: 'Kupa dolabı', title: r.filter(x => x.rank && x.rank <= 3).length ? 'Kupalarımız' : 'Dolap henüz boş', sub: 'Camın üstünde biri parmağıyla "yakında" yazmış.',
+      body: [h('div', { html: r.length ? r.map(x => `<div style="padding:5px 0;border-bottom:1px solid #e2dacb">${x.rank ? (x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : '🎖️') : '✈️'} <b>${missionLabel(x.mission)}</b> · puan ${x.score}${x.rank ? ' · ' + x.rank + '. sıra' : ''}</div>`).join('') : '<p style="margin:0;color:#6d6656">Henüz bir görev ya da yarışma sonucu yok.</p>' })], actions: [{ label: 'Kapat', cls: 'ghost' }] }); },
+    toplanti: () => meeting(),
     kanepe: () => { if (S.flags.restWk === S.chapter + ':' + S.week) return toast('Bu hafta yeterince uzandın. Kanepe de yoruldu.', ''); S.flags.restWk = S.chapter + ':' + S.week; toast('Kanepede 20 dakikalık şekerleme: ' + apply({ morale: 12 }), 'ok'); G.audio.ok(); },
     tabela: () => dialog([{ who: 'Üniversite tabelası', text: 'ADANA ALPARSLAN TÜRKEŞ BİLİM VE TEKNOLOJİ ÜNİVERSİTESİ<br><span style="color:#6d6656">Sarıçam yerleşkesi. Tabelanın arkasında biri tebeşirle küçük bir drone çizmiş.</span>' }], G),
     yon: () => dialog([{ who: 'Yön tabelası', text: '⬅ Havacılık ve Uzay Bilimleri Fakültesi<br>➡ Bilgisayar ve Bilişim Fakültesi<br>⬅ Mimarlık ve Tasarım Fakültesi<br>➡ Kütüphane<br><span style="color:#6d6656">Altında elle eklenmiş bir ok: "KAAN atölyesi ➜ çay burada"</span>' }], G),
-    ring: () => dialog([{ who: 'Ring durağı', text: 'Ring 7 dakikada bir geliyormuş. Yazıda öyle diyor. Son 20 dakikadır kimse görmedi.' }, say('mehmet', 'Ring gelene kadar bir dans yapabilirim aslında.')], G),
+    ring: () => rideHome(),
+    sit: () => dialog([{ who: 'Sit alanı', text: 'Kampüsün ortasında korunan antik bir alan. Etrafı kırmızı direklerle çevrili. Tabelada "Dokunmayınız" yazıyor.<br><span style="color:#6d6656">Burka bir keresinde buradaki bir taşın aerodinamik olduğunu iddia etmişti.</span>' }], G),
+    oi_banko: () => askDocument(),
     araba: () => locked('sanayi') ? toast('Bahakan: "Araba muayeneden çıkınca. ' + lockMsg('sanayi') + '"', 'warn') : W.get('bahakan') ? talk(W.get('bahakan')) : toast('Bahakan arabanın yanında değil.', ''),
-    kantin: () => panel({ tape: 'Kantin', title: 'Hüseyin Abi\'nin tezgâhı', sub: 'Tost makinesi 2009\'dan beri kapanmadı.', actions: [
+    kantin: () => panel({ tape: 'Yemekhane', title: 'Hüseyin Abi\'nin tezgâhı', sub: 'Yemekhanenin yanındaki tost tezgâhı. Makine 2009\'dan beri kapanmadı.', actions: [
       { label: 'Ekibe tost ısmarla', sub: `${fmt(90)} · +12 moral · haftada 1`, onClick: () => { if (S.flags.tostWk === S.chapter + ':' + S.week) return toast('Hüseyin Abi: "Bu hafta yeterince tost yediniz."', ''); if (S.budget < 90) return toast('Tost parası yok.', 'bad'); S.flags.tostWk = S.chapter + ':' + S.week; toast('Kaşarlı tostlar atölyeye gitti: ' + apply({ budget: -90, morale: 12 }), 'ok'); G.audio.coin(); } },
       { label: 'Kapat', cls: 'ghost' }] }),
     pano: () => readBoard(),
@@ -398,21 +400,6 @@ function station(id) {
 
 function hangarMini() {
   return h('button', { class: 'btn ghost', onclick: () => { removeLayer('panel'); status(); } }, '🛸 Aracı hangarda gör', h('small', {}, 'Tüm geliştirmeler ve seviyeler'));
-}
-async function cncCut() {
-  if (S.budget < 120) return toast('Kontrplak parası yok.', 'bad');
-  if (!spend(1)) return; busy = true;
-  const q = await sequenceGame(G);
-  const got = q >= 3 ? 2 : q >= 1 ? 1 : 0;
-  toast(got ? `Lazer kesti: ` + apply({ budget: -120, parts: got, xp: 6 + q * 2 }) : 'Komut karıştı, kontrplak yandı. ' + apply({ budget: -120 }), got ? 'ok' : 'bad');
-  busy = false; await afterAction();
-}
-async function tunnelTest() {
-  if (!spend(1)) return; busy = true;
-  const q = await angleGame(G, { title: 'Rüzgâr tüneli', sub: 'Açıyı değiştir, CL/CD\'yi izle. En verimli açıda sabitle.' });
-  if (q >= 2) { S.flags.tunnelTested = true; toast('Doğru açı bulundu! Sonraki aerodinamik geliştirme garanti. ' + apply({ xp: 15 + q * 5 }), 'ok'); }
-  else toast('Duman çizgileri kanadı terk etti. ' + apply({ xp: 6 }), '');
-  busy = false; await afterAction();
 }
 async function composite() {
   if (S.budget < 90) return toast('Reçine parası yok.', 'bad');
@@ -438,6 +425,36 @@ function tea() {
   toast('Tavşan kanı çay: ' + apply({ budget: -30, morale: 10 }), 'ok'); G.audio.coin();
 }
 async function ocak() { if (!spend(1)) return; toast('Ocak nöbeti bitti: ' + apply({ budget: 160, morale: -10 }), 'ok'); await afterAction(); }
+// ---------- haftalık toplantı ----------
+const AGENDA = [
+  [['gorkem', 'Gündem maddesi bir: çaydanlığın kirecini kim temizleyecek?'], ['mehmet', 'Ben dans ederim, o da bir tür temizlik sayılır mı?'], ['yigit', 'Ben temizlerim. Kireç bana karşı şansız.']],
+  [['gorkem', 'Atölye anahtarı şu an kimde?'], ['ufuk', 'Bende... galiba üç tane var. Biri neyin anahtarı bilmiyorum.'], ['bahakan', 'Biri benim arabanın anahtarı olabilir mi?']],
+  [['gorkem', 'Bu hafta Instagram\'da ne paylaşıyoruz?'], ['ela', 'Burka\'nın kanat videosu. Işık çok güzeldi.'], ['burka', 'Önce analiz bitsin. Yanlış kanat internette kalıcıdır.']],
+  [['gorkem', 'Grup sohbetinde 487 okunmamış mesaj var.'], ['yusuf', 'Ben hepsine çıkartmayla cevap verdim, takipteyim.'], ['gorkem', 'Yusuf, o çıkartmaların yarısı Mehmet\'in dansı.']],
+  [['gorkem', 'Kim bu kadar kargo sipariş ediyor? Kargocu artık bizi ismimizle tanıyor.'], ['ufuk', '...'], ['mehmet', 'Birkaçı benim. Işıklı ayakkabı aldım.']],
+  [['gorkem', 'Yemekhane menüsü hakkında şikâyet gelmiş.'], ['yigit', 'Protein yok! Mercimek çorbası kas yapmaz!'], ['burka', 'Mercimek aslında oldukça proteinli kanka.']],
+  [['gorkem', 'Gece 3\'ten sonra atölyede kalan kim? Güvenlik şikâyet etmiş.'], ['burka', 'CFD çözdürüyordum, bilgisayarı yalnız bırakamazdım.'], ['ufuk', 'Ben de Burka\'yı yalnız bırakamazdım.']]
+];
+async function meeting() {
+  const wk = S.chapter + ':' + S.week;
+  if (S.flags.meetWk === wk) return toast('Bu haftanın toplantısı yapıldı. Bir tane daha olursa herkes istifa eder.', '');
+  busy = true; S.flags.meetWk = wk; G.audio.click();
+  const seats = [[4, 9], [5, 9], [7, 9], [3, 7], [3, 8], [8, 7], [8, 8], [8, 9]];
+  const crew = W.actors.filter(a => a.id !== 'player' && a.kind !== 'cat' && a.kind !== 'box' && a.id !== 'kargocu');
+  crew.forEach((a, i) => { const t = seats[i % seats.length]; a.wait = 99; a.anim.state = 'idle'; W.walkTo(a, t, () => { a.anim.facing = a.x < 6 ? 1 : -1; }); });
+  const pl = W.get('player'); W.walkTo(pl, [6, 9]);
+  await new Promise(r => setTimeout(r, 2200));
+  const ag = AGENDA[(S.chapter * 5 + S.week) % AGENDA.length];
+  const r = await dialog([{ text: `<b style="font-family:Barlow Condensed;font-size:22px">🗣️ HAFTALIK TOPLANTI</b><br>Herkes masanın etrafında. Çaylar dolu, laptoplar kapalı. Çoğu kapalı.` },
+    ...ag.map(([id, t]) => say(id, t)),
+    { ...say('gorkem', 'Tamam, ciddi kısım: bu haftanın odağı ne olsun?'), choices: [
+      { label: 'Araç', eff: '+1 yedek parça (Ufuk "buldu")', value: 'arac' }, { label: 'Para', eff: '+₺150 (Ela bir marka buldu)', value: 'para' },
+      { label: 'Moral', eff: '+12 moral', value: 'moral' }, { label: 'Antrenman', eff: '+20 XP', value: 'xp' }] }], G);
+  toast('Toplantı kararı: ' + apply({ arac: { parts: 1 }, para: { budget: 150 }, moral: { morale: 12 }, xp: { xp: 20 } }[r] || {}), 'ok');
+  crew.forEach(a => { a.wait = 1 + Math.random() * 3; });
+  busy = false; hud();
+}
+
 const BOARD = [
   'İlan: "Satılık az kullanılmış LiPo. Biraz şiş ama karakteri güzel." Altında Ufuk\'un numarası var.',
   'Duyuru: "Kulüp alanları yeniden değerlendirilecektir." SKS mührüyle. Birisi altına kırmızı kalemle "ASLA" yazmış.',
@@ -489,10 +506,87 @@ async function petition() {
   await afterAction();
 }
 async function junkyard() {
-  if (!spend(1)) return;
-  if (Math.random() < (S.flags.rizaTip ? .75 : .6) * D().luck) { S.flags.junkOk = true; toast('Hurdalıktan sağ salim döndün: ' + apply({ parts: 2, xp: 8 }), 'ok'); G.audio.ok(); }
-  else { toast('Bekçi yakaladı! Tutanak tutuldu: ' + apply({ budget: -250, morale: -12 }), 'bad'); G.audio.alarm(); }
-  await afterAction();
+  if (!spend(1)) return; busy = true;
+  const r = await sneakGame(G, { seconds: S.flags.rizaTip ? 45 : 35, sub: 'Bekçi Rıza fenerle geziyor. Işığına girme, parçaları topla, yeşil çıkışa dön.' + (S.flags.rizaTip ? ' (Çay molası sayesinde +10 sn)' : '') });
+  if (r.caught) { await dialog([{ who: 'Bekçi Rıza', role: 'Hurdalık nöbetçisi', text: 'Hop hop! Gece yarısı hurdalıkta ne arıyorsun evladım? Tutanak tutacağım, kusura bakma.' }], G); toast('Tutanak: ' + apply({ budget: -250, morale: -12 }), 'bad'); }
+  else { S.flags.junkOk = true; toast(`Hurdalıktan ${r.parts} parçayla sıvıştın: ` + apply({ parts: r.parts, xp: 6 + r.parts * 4 }), 'ok'); }
+  busy = false; await afterAction();
+}
+
+// ---------- ring ile yurda dönüş ----------
+async function rideHome() {
+  const r = await dialog([{ who: 'Ring durağı', role: 'Kampüs ringi', text: `Ring yaklaşıyor. Binip yurda dönersen <b>bu hafta biter</b>.${S.ap > 0 ? ` Hâlâ ${S.ap} mesain var.` : ''}`, choices: [{ label: 'Ringe bin, yurda dön', value: 1 }, { label: 'Biraz daha kalayım', value: 0 }] }], G);
+  if (!r) return;
+  busy = true; W.callBus(7.4); G.audio.tone(180, .6, 'sawtooth', .08);
+  await new Promise(r2 => setTimeout(r2, 3200));
+  const fade = h('div', { style: 'position:fixed;inset:0;background:#16140f;opacity:0;transition:opacity .4s;display:grid;place-items:center;color:#f3efe6;font:700 24px Barlow Condensed;letter-spacing:.04em;pointer-events:none' }, '🚌 Yurda dönüş... Ertesi hafta sabah, atölye.');
+  layer('fade', fade); requestAnimationFrame(() => fade.style.opacity = 1);
+  await new Promise(r2 => setTimeout(r2, 1600));
+  S.room = 'atolye'; W.setRoom('atolye'); populate(W, S, 'atolye'); restoreBox(); W.cam.x = W.cam.tx = W.tileToWorld(...W.room.start)[0];
+  fade.style.opacity = 0; setTimeout(() => removeLayer('fade'), 500);
+  busy = false; hud(); await endWeek(true);
+}
+
+// ---------- kargocu ----------
+const PARCELS = [
+  ['40 adet cırt cırt', 'Ufuk', { morale: 2 }], ['ışıklı dans ayakkabısı', 'Mehmet Kuyucu', { morale: 6 }],
+  ['"XFLR5\'e giriş" kitabı', 'Burka (göndereni belli değil)', { xp: 8 }], ['200 adet ajanda', 'Rektörlük (yanlış adres)', {}],
+  ['halka ışık', 'Yusuf', { followers: 20 }], ['3 metre yeşil perde', 'Ela', { followers: 15 }],
+  ['boş bir kutu ve not: "Kutu kediye"', 'bilinmiyor', { morale: 4 }], ['protein tozu (5 kg)', 'Yiğit', { morale: 3 }],
+  ['yedek pervane seti', 'kimse sipariş etmemiş', { parts: 1 }], ['araba kokusu (çam)', 'Bahakan', {}],
+  ['Osmo Pocket 4 tripodu (kamera henüz yok)', 'Mehmet Kuyucu', {}], ['TEKNOFEST tişörtü, XS beden, 12 adet', 'Görkem', { morale: 2 }]
+];
+function restoreBox() {
+  W.remove('kargo'); if (S.room !== 'atolye' || S.flags.box == null) return;
+  W.add({ id: 'kargo', kind: 'box', name: 'Kargo kutusu', x: 2.5, y: 10.5, speed: 0, anim: { state: 'idle', t: 0, facing: 1 } });
+}
+function courierVisit() {
+  if (S.room !== 'atolye' || S.flags.box != null || W.get('kargocu')) return;
+  S.flags.box = Math.floor(Math.random() * PARCELS.length); G.save();
+  const c = W.add({ id: 'kargocu', name: 'Kargocu', role: 'Her hafta buradayım', look: { shirt: '#c9a227', coat: '#6b4a1f', pants: '#4a3a24', hair: '#2a1d14', hairStyle: 'cap' }, x: .5, y: 11.5, speed: 2.4 });
+  c.bubble = 'Kargoo! KAAN atölyesi?'; setTimeout(() => { c.bubble = null; }, 2500);
+  W.walkTo(c, [2, 11], () => { restoreBox(); c.bubble = 'İmza gerekmiyor, bıraktım!'; setTimeout(() => { c.bubble = null; W.walkTo(c, [0, 11], () => W.remove('kargocu')); }, 1800); });
+  toast('📦 Kargocu geldi!', '');
+}
+async function openBox() {
+  const [what, who, eff] = PARCELS[S.flags.box ?? 0];
+  await dialog([{ who: 'Kargo kutusu', role: 'Alıcı: KAAN Teknoloji Atölyesi', text: `Kutudan <b>${what}</b> çıktı.<br><span style="color:#6d6656">Sipariş veren: ${who}</span>` }], G);
+  S.flags.box = null; S.stats.parcels = (S.stats.parcels || 0) + 1; W.remove('kargo');
+  const e = apply(eff); toast(e ? 'Kargo: ' + e : 'Kargo açıldı. Kimse ne işe yarayacağını bilmiyor.', e ? 'ok' : '');
+}
+
+// ---------- Öğrenci İşleri ----------
+const GOSSIP = [
+  ['Duydun mu, kantindeki tost zamlanmış.', 'Hiç sorma, geçen hafta da çay zamlandı.'],
+  ['O drone\'cu çocuklar yine gelmiş kapıya.', 'Bakma bakma, şimdi bir şey isterler.'],
+  ['Sevim, bugün çay sırası kimde?', 'Sende kızım, dün ben demledim.'],
+  ['Rektörlükte yeni bir yönetmelik çıkmış diyorlar.', 'Hangisi? Her hafta bir tane çıkıyor.'],
+  ['Kızım bu sistem yine kilitlendi.', 'Kapat aç, bende de öyle oldu sabah.'],
+  ['Akşam diziyi izledin mi?', 'İzledim ama son sahne neydi öyle!'],
+  ['Mehmet diye biri dans videosu atmış, gördün mü?', 'Gördüm gördüm, bizim yeğen paylaştı.'],
+  ['Öğle arası kaçta çıkıyoruz?', '12\'de. Ama 11.45\'te hazır olalım.']
+];
+let gossipT = 0, gossipK = 0, gossipSide = 0;
+function gossipTick(dt) {
+  if (W.room.id !== 'ogrenci') return; gossipT -= dt; if (gossipT > 0) return; gossipT = 2.8;
+  const pair = GOSSIP[gossipK % GOSSIP.length], who = W.get(gossipSide ? 'memure2' : 'memure1');
+  if (who) { who.bubble = pair[gossipSide]; setTimeout(() => { who.bubble = null; }, 2600); }
+  gossipSide = 1 - gossipSide; if (!gossipSide) gossipK++;
+}
+const DEFLECT = ['Bir dakika evladım, sistem açılıyor.', 'Şu an meşgulüz, öğleden sonra gelin.', 'O belge bizde değil, e-Devlet\'ten alın.', 'Dilekçe yazın, bankoya bırakın. Hayır, o banko değil.', 'Sırada mısınız? Numara aldınız mı? Ha, burada numara yok. Bekleyin.'];
+async function askDocument() {
+  S.flags.docTries = (S.flags.docTries || 0) + 1; G.audio.click();
+  const m1 = W.get('memure1'), m2 = W.get('memure2');
+  if (S.flags.docTries < 3) {
+    await dialog([{ who: 'Sen', text: 'Merhaba, TEKNOFEST için yarışma izin yazısı alabilir miyim?' },
+      { who: m1?.name, role: m1?.role, look: m1?.look, text: DEFLECT[(S.flags.docTries * 2) % DEFLECT.length] },
+      { who: m2?.name, role: m2?.role, look: m2?.look, text: 'Sevim, sonra ne oldu peki? Hani diyordun ya...' }], G);
+    toast('Geçiştirildin. Belki biraz ısrar...', '');
+  } else if (!S.flags.docGot) {
+    S.flags.docGot = true;
+    await dialog([{ who: m1?.name, look: m1?.look, text: 'Peki peki, üçüncü gelişin. Al şu yazıyı, imzası da var. Kaşesini Nurten basacak.' }, { who: m2?.name, look: m2?.look, text: 'Kaşe nerede ya... Buldum. Hop. Hadi kolay gelsin.' }, { text: '📄 <b>Yarışma izin yazısı</b> alındı!' }], G);
+    toast('Belge alındı: ' + apply({ morale: 8, xp: 15 }), 'ok');
+  } else await dialog([{ who: m1?.name, look: m1?.look, text: 'Yazını aldın ya evladım. Başka? Yok mu? Tamam.' }], G);
 }
 
 // ---------- karakterler ----------
@@ -501,6 +595,9 @@ async function talk(a) {
   const id = a.id, wk = S.chapter + ':' + S.week;
   const once = key => { if (S.flags[key] === wk) return false; S.flags[key] = wk; return true; };
   let res;
+  if (a.kind === 'box') { await openBox(); busy = false; return; }
+  if (id === 'memure1' || id === 'memure2') { await dialog([{ who: a.name, role: a.role, look: a.look, text: ['Efendim? Bir saniye, telefonla konuşuyorum. Telefon yok mu? Neyse.', 'Bunu biz yapmıyoruz canım, karşı odaya sorun. Karşı oda yok mu? Hmm.', 'Ay ne güzel, drone mu yapıyorsunuz? Neyse, ne istemiştiniz?'][Math.floor(Math.random() * 3)] }], G); busy = false; return; }
+  if (id === 'kargocu') { await dialog([{ who: 'Kargocu', text: 'Bu atölyeye haftada üç kez geliyorum. Ne sipariş ediyorsunuz bu kadar?' }], G); busy = false; return; }
   if (id === 'kedi') {
     if (once('cat')) { toast('Kara kedi mırladı: ' + apply({ morale: 4 }), 'ok'); } else toast('Kedi seni görmezden geliyor. Klasik.', '');
     busy = false; return;
@@ -520,7 +617,8 @@ async function talk(a) {
       else { const good = await mehmetDance(G); S.stats.dances++; toast(good ? 'Dans tuttu! ' + apply({ morale: 25, budget: 150 }) : 'Mehmet takla atarken masayı devirdi. ' + apply({ morale: -12, budget: -120 }), good ? 'ok' : 'bad'); }
     }
   } else if (id === 'gorkem') {
-    res = await dialog([{ ...say('gorkem', `${fill(chapter().goal)} Bütçe dar ama elimizden geleni yapacağız.`), choices: [locked('sponsor') ? { label: 'Sponsor arayalım', eff: lockMsg('sponsor'), value: 'lock' } : { label: 'Sponsor arayalım', eff: '1 mesai · şansa bağlı', value: 'sp' }, { label: 'Türkhan\'dan haber var mı?', value: 'tk' }, { label: 'Tamam başkanım', value: null }] }], G);
+    res = await dialog([{ ...say('gorkem', `${fill(chapter().goal)} Bütçe dar ama elimizden geleni yapacağız.`), choices: [locked('sponsor') ? { label: 'Sponsor arayalım', eff: lockMsg('sponsor'), value: 'lock' } : { label: 'Sponsor arayalım', eff: '1 mesai · şansa bağlı', value: 'sp' }, { label: 'Toplantı yapalım', eff: 'haftada 1', value: 'meet' }, { label: 'Türkhan\'dan haber var mı?', value: 'tk' }, { label: 'Tamam başkanım', value: null }] }], G);
+    if (res === 'meet') { busy = false; return meeting(); }
     if (res === 'sp' && spend(1)) {
       if (Math.random() < .35 * D().luck + S.ig.followers / 5000) { const x = 500 + Math.round(Math.random() * 500); await dialog([say('gorkem', `Yerel bir firma ${fmt(x)} destek verdi! Logoları gövdeye gidecek, Burka sürtünme hesabını yapıyor.`)], G); apply({ budget: x, xp: 6 }); }
       else { await dialog([say('gorkem', 'Üç firmayı aradık. Biri "geçen yıl da aramıştınız" dedi. Bu da bir ilerleme sayılır.')], G); apply({ morale: -4 }); }
@@ -589,10 +687,10 @@ async function talk(a) {
 }
 
 // ---------- hafta ----------
-async function endWeek() {
+async function endWeek(force = false) {
   if (busy || hasLayer('panel') || hasLayer('dialog') || hasLayer('event')) return;
   G.audio.click(); busy = true;
-  if (S.ap > 0) {
+  if (S.ap > 0 && !force) {
     const go = await dialog([{ text: `Hâlâ <b>${S.ap} mesain</b> var. Yine de haftayı bitirelim mi?`, choices: [{ label: 'Bitir', value: 1 }, { label: 'Devam et', value: 0 }] }], G);
     if (!go) { busy = false; return; }
   }
@@ -612,6 +710,7 @@ async function endWeek() {
     if (r) { busy = false; G.save(); G.go('flight', { mission: 'ertugrul' }); return; }
   }
   busy = false; hud(); G.save();
+  if (S.room === 'atolye' && Math.random() < .4) setTimeout(courierVisit, 2500);
 }
 
 // ---------- görev dönüşü ----------
@@ -669,6 +768,7 @@ export function update(game, dt) {
     else removeLayer('near');
   }
   if ((goalsT += dt) > 1) { goalsT = 0; if (!blocked()) goalsCard(); }
+  gossipTick(dt);
 }
 export function draw(game, ctx) { W.draw(ctx); }
 export function resize(game) { W.resize(); }

@@ -1,6 +1,6 @@
 // Atölye dünyası: kamera, derinlik sıralı çizim, yürüme ızgarası, karakterler.
 import { bakeRoom, blockedGrid } from './room.js';
-import { ROOMS } from './rooms.js';
+import { ROOMS, carSprite } from './rooms.js';
 import { drawPerson, drawCat } from './people.js';
 import { Painter } from './iso.js';
 
@@ -18,7 +18,7 @@ export class World {
     this.setRoom('atolye', false);
   }
   setRoom(id, bake = true) {
-    this.room = ROOMS[id]; this.grid = blockedGrid(this.room); this.B = boundsOf(this.room);
+    this.room = ROOMS[id]; this.grid = blockedGrid(this.room); this.B = boundsOf(this.room); this.cars = []; this.carT = 2;
     this.cam.ty = (this.B.y0 + this.B.y1) / 2 + 8; this.cam.y = this.cam.ty;
     if (bake) this.resize();
   }
@@ -91,13 +91,32 @@ export class World {
     this.cam.x += (this.cam.tx - this.cam.x) * Math.min(1, dt * 4);
     this.cam.y += (this.cam.ty - this.cam.y) * Math.min(1, dt * 4);
     this.fx = this.fx.filter(f => (f.life -= dt) > 0);
+    this.updateTraffic(dt);
   }
+  updateTraffic(dt) {
+    const T = this.room.traffic; if (!T) return;
+    this.carT -= dt;
+    if (this.carT < 0) { this.carT = 4 + Math.random() * 7; const L = T.lanes[Math.floor(Math.random() * T.lanes.length)];
+      const cols = ['#e8e8e8', '#9aa0a6', '#2c2f33', '#c8231f', '#2f5f9e', '#d8d2c2', '#f4f4f2'];
+      this.cars.push({ x: L.dir > 0 ? -1.8 : this.room.W + .1, y: L.y, dir: L.dir, v: 2.4 + Math.random() * 1.6, col: cols[Math.floor(Math.random() * cols.length)], bus: !!this.busNext }); this.busNext = false; }
+    const pl = this.get('player'), onCross = pl && Math.floor(pl.x) === T.cross && pl.y > 8.6 && pl.y < 11.4;
+    for (const c of this.cars) {
+      const front = c.dir > 0 ? c.x + 1.7 : c.x, gap = c.dir > 0 ? T.cross - front : front - (T.cross + 1);
+      const stop = (onCross && gap > -.2 && gap < 1.4) || (c.stopAt != null && Math.abs(c.x - c.stopAt) < .1 && c.wait > 0);
+      if (c.stopAt != null && Math.abs(c.x - c.stopAt) < .1) c.wait = (c.wait ?? 3) - dt;
+      if (!stop) c.x += c.dir * c.v * dt;
+      if (c.stopAt != null && c.wait > 0 && c.dir > 0 && c.x > c.stopAt) c.x = c.stopAt;
+    }
+    this.cars = this.cars.filter(c => c.x > -2.5 && c.x < this.room.W + 1);
+  }
+  callBus(stopX) { const L = this.room.traffic.lanes[0]; this.cars.push({ x: -3, y: L.y, dir: 1, v: 3.2, col: '#2e7d5b', bus: true, stopAt: stopX, wait: 2.5 }); }
 
   // Derinlik sıralaması: kutu A, B'nin önündeyse B önce çizilir
   sorted() {
     const items = [];
     for (const p of this.baked.props) { const [a, b, w, d] = p.fp; items.push({ kind: 'prop', p, x0: a, x1: a + w, y0: b, y1: b + d }); }
     for (const a of this.actors) items.push({ kind: 'actor', a, x0: a.x - .2, x1: a.x + .2, y0: a.y - .2, y1: a.y + .2 });
+    for (const c of this.cars) { const len = c.bus ? 3.2 : 1.7; items.push({ kind: 'car', c, x0: c.x, x1: c.x + len, y0: c.y, y1: c.y + .85 }); }
     const behind = (A, B) => A.x1 <= B.x0 + .001 || A.y1 <= B.y0 + .001; // A, B'nin arkasında mı
     const n = items.length, deps = items.map(() => []);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && behind(items[j], items[i]) && !behind(items[i], items[j])) deps[i].push(j);
@@ -116,7 +135,8 @@ export class World {
     if (this.highlight) this.drawHighlight(ctx, this.highlight);
     for (const it of this.sorted()) {
       if (it.kind === 'prop') { const sp = it.p.sprite; ctx.drawImage(sp.cv, sp.x, sp.y, sp.w, sp.h); this.room.anim?.(P, it.p.id, this.time, this); }
-      else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); a.kind === 'cat' ? drawCat(ctx, wx, wy, a.anim) : drawPerson(ctx, wx, wy, a.look, a.anim); }
+      else if (it.kind === 'car') { const c = it.c; if (c.x > -1.9 && c.x < this.room.W + .3) { ctx.save(); if (c.x < 0 || c.x + 1.7 > this.room.W) ctx.globalAlpha = .55; if (c.bus) this.drawBus(P, c); else carSprite(P, c.x, c.y, c.col); ctx.restore(); } }
+      else { const a = it.a, [wx, wy] = this.tileToWorld(a.x, a.y); if (a.kind === 'cat') drawCat(ctx, wx, wy, a.anim); else if (a.kind === 'box') this.drawBox(P, a); else drawPerson(ctx, wx, wy, a.look, a.anim); }
     }
     for (const f of this.fx) f.draw(ctx, f);
     if (this.showMarkers) { this.drawNames(ctx); this.drawMarkers(ctx); }
@@ -136,15 +156,15 @@ export class World {
     for (let gy = Math.floor(y0 / 160) * 160; gy < y1; gy += 160) { ctx.moveTo(x0, gy); ctx.lineTo(x1, gy); }
     ctx.stroke();
     ctx.font = '700 13px "Barlow Condensed", sans-serif'; ctx.fillStyle = 'rgba(224,178,28,.22)';
-    ctx.fillText('KAAN TEKNOLOJİ KULÜBÜ · KAMPÜS PLANI · ÖLÇEK 1:50', this.B.x0 + 20, this.B.y1 + 10);
-    ctx.fillText(this.room.name.toLocaleUpperCase('tr') + ' · ADANA', this.B.x1 - 170, this.B.y1 + 10);
+    if (innerWidth > 700) ctx.fillText('KAAN TEKNOLOJİ KULÜBÜ · KAMPÜS PLANI · ÖLÇEK 1:50', this.B.x0 + 20, this.B.y1 + 10);
+    if (innerWidth > 700) ctx.fillText(this.room.name.toLocaleUpperCase('tr') + ' · ADANA', this.B.x1 - 170, this.B.y1 + 10);
     const g = ctx.createRadialGradient(16, 60, 200, 16, 60, 700); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
     ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
   drawNames(ctx) {
     ctx.textAlign = 'center'; const pl = this.get('player');
     for (const a of this.actors) {
-      if (a.id === 'player' || !a.name) continue;
+      if (a.id === 'player' || !a.name || a.kind === 'box') continue;
       const [wx, wy] = this.tileToWorld(a.x, a.y), near = this.nearActor === a.id;
       const dist = pl ? Math.hypot(a.x - pl.x, a.y - pl.y) : 0, goal = this.goals?.has(a.id);
       if (goal && !near) this.drawBang(ctx, wx, wy - 96 * (a.look?.scale || 1) - (a.bubble ? 26 : 0), '!');
@@ -161,6 +181,11 @@ export class World {
     }
     ctx.textAlign = 'start';
   }
+  drawBox(P, a) { P.blob(a.x, a.y, 14, 6, .25); P.box(a.x - .2, a.y - .18, 0, .4, .36, 16, '#b98c58', false); P.box(a.x - .2, a.y - .03, 16, .4, .06, .5, '#d9b31c'); const c = P.I(a.x, a.y, 30 + Math.sin(this.time * 4) * 2); if (!a.opened) { P.x.fillStyle = '#e0b21c'; P.x.font = '700 12px Barlow, sans-serif'; P.x.textAlign = 'center'; P.x.fillText('📦', c[0], c[1]); P.x.textAlign = 'start'; } }
+  drawBus(P, c) { P.floorShadow(c.x, c.y, 3.2, .85, .3); P.box(c.x, c.y, 6, 3.2, .85, 38, '#2e7d5b', false); P.box(c.x, c.y, 44, 3.2, .85, 3, '#e8e4d8', false);
+    for (let k = 0; k < 5; k++) P.poly([P.I(c.x + .2 + k * .6, c.y + .85, 22), P.I(c.x + .65 + k * .6, c.y + .85, 22), P.I(c.x + .65 + k * .6, c.y + .85, 38), P.I(c.x + .2 + k * .6, c.y + .85, 38)], 'rgba(60,80,95,.85)');
+    for (const p of [c.x + .5, c.x + 2.6]) { const w = P.I(p, c.y + .85, 6); P.ell(w[0], w[1], 6, 6, '#1b1b1b'); }
+    const s = P.I(c.x + 3.2, c.y + .4, 34); P.x.fillStyle = '#e0b21c'; P.x.font = 'bold 6px Arial'; P.x.fillText('RİNG', s[0] - 12, s[1]); }
   drawBang(ctx, x, y, t) {
     const bob = Math.sin(this.time * 4) * 2.5, yy = y + bob;
     ctx.fillStyle = 'rgba(224,178,28,.25)'; ctx.beginPath(); ctx.arc(x, yy - 9, 13 + Math.sin(this.time * 4) * 2, 0, 7); ctx.fill();
@@ -199,7 +224,7 @@ export class World {
   // ekran noktasında ne var?
   pick(sx, sy) {
     const [wx, wy] = this.toWorld(sx, sy);
-    const hitActors = this.actors.filter(a => { const [ax, ay] = this.tileToWorld(a.x, a.y), sc = a.look?.scale || 1; return a.kind === 'cat' ? Math.abs(wx - ax) < 16 && wy < ay + 4 && wy > ay - 26 : Math.abs(wx - ax) < 14 * sc && wy < ay + 4 && wy > ay - 80 * sc; });
+    const hitActors = this.actors.filter(a => { const [ax, ay] = this.tileToWorld(a.x, a.y), sc = a.look?.scale || 1; return (a.kind === 'cat' || a.kind === 'box') ? Math.abs(wx - ax) < 16 && wy < ay + 6 && wy > ay - 30 : Math.abs(wx - ax) < 14 * sc && wy < ay + 4 && wy > ay - 80 * sc; });
     if (hitActors.length) return { type: 'actor', actor: hitActors.sort((A, B) => (B.x + B.y) - (A.x + A.y))[0] };
     const [a, b] = this.worldToTile(wx, wy);
     const T = this.tileToWorld.bind(this);

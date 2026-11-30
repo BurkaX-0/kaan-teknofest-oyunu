@@ -247,3 +247,61 @@ export function wiresGame(game, { title = 'Uçuş öncesi kontrol', sub = 'ESC k
     let s = 10; const iv = setInterval(() => { s--; left.textContent = s; if (s <= 0) end(); }, 1000);
   });
 }
+
+// Hurdalık gece sızma: bekçinin fener ışığına yakalanmadan parça topla, çıkışa dön
+export function sneakGame(game, { title = 'Gece hurdalığı', sub = 'Fener ışığına girme. Parçaları topla ve çıkışa (yeşil) geri dön.', seconds = 35 } = {}) {
+  return new Promise(res => {
+    const { body, foot } = miniShell(title, sub, 'Gizlilik');
+    const C = 11, R = 8, S = 34;
+    const map = [
+      '...........',
+      '.##..#..##.',
+      '.#.......#.',
+      '...##.##...',
+      '.#.......#.',
+      '.##.#.#.##.',
+      '...........',
+      'E....#.....'];
+    const cv = h('canvas', { width: C * S, height: R * S, style: 'width:100%;max-width:374px;display:block;margin:10px auto;border-radius:8px;background:#0e1420;touch-action:none' });
+    const pad = h('div', { style: 'display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center;margin-top:6px' });
+    const left = h('b', {}, seconds); foot.append('Ok tuşları / WASD · kalan ', left, ' sn');
+    const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    [['', null], ['↑', 'up'], ['', null], ['←', 'left'], ['↓', 'down'], ['→', 'right']].forEach(([t, d]) => { const b = h('button', { class: d ? 'btn' : '', style: d ? 'text-align:center;font-size:22px;padding:8px 0' : 'visibility:hidden' }, t); if (d) b.addEventListener('pointerdown', e => { e.preventDefault(); move(...dirs[d]); }); pad.append(b); });
+    body.append(cv, pad);
+    const wall = (x, y) => x < 0 || y < 0 || x >= C || y >= R || map[y][x] === '#';
+    const free = []; for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) if (map[y][x] === '.' && !(x < 3 && y > 5)) free.push([x, y]);
+    const parts = free.sort(() => Math.random() - .5).filter(([x, y]) => y < 6).slice(0, 3).map(([x, y]) => ({ x, y, got: false }));
+    const P = { x: 0, y: 7 }; let got = 0, done = false, caught = false, t = 0, last = performance.now(), raf;
+    const route = [[10, 0], [10, 6], [6, 6], [6, 2], [2, 2], [2, 4], [4, 4], [4, 0]]; let gi = 0;
+    const G2 = { x: 4, y: 0, ang: 0 };
+    const sees = () => { const dx = P.x + .5 - G2.x, dy = P.y + .5 - G2.y, d = Math.hypot(dx, dy); if (d > 3.4) return false; let da = Math.atan2(dy, dx) - G2.ang; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; if (Math.abs(da) > .55 && d > .9) return false;
+      for (let k = 1; k < 10; k++) { const sx = G2.x + dx * k / 10, sy = G2.y + dy * k / 10; if (wall(Math.floor(sx), Math.floor(sy)) && map[Math.floor(sy)]?.[Math.floor(sx)] === '#') return false; } return true; };
+    const move = (dx, dy) => { if (done) return; const nx = P.x + dx, ny = P.y + dy; if (wall(nx, ny)) return; P.x = nx; P.y = ny; game.audio.step2();
+      for (const p of parts) if (!p.got && p.x === P.x && p.y === P.y) { p.got = true; got++; game.audio.coin(); }
+      if (map[P.y][P.x] === 'E' && got > 0) end(false); };
+    const end = c => { if (done) return; done = true; caught = c; cancelAnimationFrame(raf); clearInterval(iv); window.removeEventListener('keydown', kd, true); if (c) game.audio.alarm(); else game.audio.ok(); setTimeout(() => { removeLayer('event'); res({ parts: c ? 0 : got, caught: c }); }, c ? 900 : 400); };
+    const kd = e => { const m = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[e.code]; if (m) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat || Math.random() < .5) move(...m); } };
+    window.addEventListener('keydown', kd, true);
+    const x = cv.getContext('2d');
+    const loop = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+      const [tx, ty] = route[gi], gx = tx + .5, gy = ty + .5, ddx = gx - G2.x, ddy = gy - G2.y, d = Math.hypot(ddx, ddy);
+      if (d < .05) gi = (gi + 1) % route.length; else { const sp = 1.6 * dt; G2.x += ddx / d * Math.min(sp, d); G2.y += ddy / d * Math.min(sp, d); const ta = Math.atan2(ddy, ddx); let da = ta - G2.ang; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; G2.ang += da * Math.min(1, dt * 5); }
+      if (!done && sees()) end(true);
+      // çizim
+      x.fillStyle = '#0e1420'; x.fillRect(0, 0, C * S, R * S);
+      for (let yy = 0; yy < R; yy++) for (let xx = 0; xx < C; xx++) { const ch = map[yy][xx];
+        x.fillStyle = ch === 'E' ? '#1d4a2c' : ((xx + yy) % 2 ? '#141c2a' : '#121926'); x.fillRect(xx * S, yy * S, S, S);
+        if (ch === '#') { x.fillStyle = '#3a3f46'; x.fillRect(xx * S + 3, yy * S + 6, S - 6, S - 9); x.fillStyle = '#4d535b'; x.fillRect(xx * S + 6, yy * S + 3, S - 14, 8); x.fillStyle = '#6b4a2f'; x.fillRect(xx * S + 18, yy * S + 14, 9, 6); } }
+      // fener konisi
+      x.save(); x.translate(G2.x * S, G2.y * S); x.rotate(G2.ang); const g = x.createRadialGradient(0, 0, 4, 0, 0, 3.4 * S); g.addColorStop(0, 'rgba(255,230,140,.55)'); g.addColorStop(1, 'rgba(255,230,140,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 3.4 * S, -.55, .55); x.closePath(); x.fill(); x.restore();
+      for (const p of parts) if (!p.got) { x.fillStyle = '#e07a2e'; x.beginPath(); x.arc(p.x * S + S / 2, p.y * S + S / 2, 6 + Math.sin(t * 5) * 1.5, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 10px sans-serif'; x.textAlign = 'center'; x.fillText('⚙', p.x * S + S / 2, p.y * S + S / 2 + 4); }
+      x.fillStyle = '#c8bf9a'; x.beginPath(); x.arc(G2.x * S, G2.y * S, 9, 0, 7); x.fill(); x.fillStyle = '#3d4a30'; x.fillRect(G2.x * S - 8, G2.y * S - 11, 16, 5);
+      x.fillStyle = caught ? '#ff5a4a' : '#5aa0ff'; x.beginPath(); x.arc(P.x * S + S / 2, P.y * S + S / 2, 9, 0, 7); x.fill();
+      x.fillStyle = '#e8e4d8'; x.font = 'bold 12px Barlow'; x.textAlign = 'left'; x.fillText(`Parça ${got}/3 ${got > 0 ? '· çıkışa dön' : ''}`, 6, 14);
+      if (!done) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    let s = seconds; const iv = setInterval(() => { s--; left.textContent = s; if (s <= 0) end(true); }, 1000);
+  });
+}
