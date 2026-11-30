@@ -80,16 +80,17 @@ export function ufukAlarm(game, item) {
 }
 
 // Yusuf reels kaydırıyor: ekran 4 sn kilitlenir
-export function yusufReels(game) {
+const FEED = ['🐈 Kedi drone\'u yakalıyor', '🌶️ Adana\'da 45 derece, kaputta yumurta', '🛸 Hintli abi 10 dolara VTOL yaptı', '😂 Mühendis vs. SKS', '🐕 Köpek pervaneye havlıyor', '🚁 Dünyanın en küçük dronu', '🍉 Karpuz kesme ASMR', '📉 Kripto çöktü (yine)', '🎓 Hoca derse 2 saat geç kaldı', '🧪 Mentos + kola, 100 litre', '🏎️ F1 pit stop 1,8 saniye', '🪿 Kaz, öğrenciyi kovalıyor', '🎤 Sokak röportajı: "Mühendis ne iş yapar?"', '🐟 Balık, drone\'a atladı'];
+export function yusufReels(game, first) {
   return new Promise(res => {
-    const vids = ['🐈 Kedi drone\'u yakalıyor', '🔧 "Bu PID ayarını bilmeyen kalmasın"', '🌶️ Adana\'da 45 derece yumurta', '🛸 Hintli abi 10 dolara VTOL yaptı', '😂 Mühendis vs. SKS'];
+    const vids = [...FEED].sort(() => Math.random() - .5).slice(0, 5); if (first) vids.unshift(first);
     const feed = h('div', { style: 'height:180px;overflow:hidden;border-radius:10px;background:#111;color:#fff;position:relative;margin:10px 0' });
-    let k = Math.floor(Math.random() * vids.length);
+    let k = 0;
     const show = () => { feed.innerHTML = `<div style="position:absolute;inset:0;display:grid;place-items:center;padding:16px;font:600 18px Barlow;text-align:center;animation:up .25s">${vids[k++ % vids.length]}</div>`; };
-    show(); const iv = setInterval(show, 800);
+    show(); let iv = null; const t0 = setTimeout(() => { show(); iv = setInterval(show, 800); }, first ? 1600 : 800);
     const left = h('b', {}, 4);
     layer('event', h('div', { class: 'event' }, h('div', { class: 'card' }, h('div', { class: 'tape' }, 'Dikkat dağıldı'), h('h2', { style: 'font-size:24px' }, 'Yusuf reels kaydırıyor'), feed, h('p', { style: 'margin:0;color:#6d6656' }, 'Herkes ekrana kilitlendi. ', left, ' sn'))));
-    let s = 4; const cd = setInterval(() => { s--; left.textContent = s; if (s <= 0) { clearInterval(cd); clearInterval(iv); removeLayer('event'); res(); } }, 1000);
+    let s = 4; const cd = setInterval(() => { s--; left.textContent = s; if (s <= 0) { clearInterval(cd); clearTimeout(t0); clearInterval(iv); removeLayer('event'); res(); } }, 1000);
   });
 }
 

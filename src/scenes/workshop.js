@@ -713,9 +713,14 @@ async function talk(a) {
     if (res === 'coat') await dialog([say('ufuk', S.coat.length ? 'Cebim mi? Sadece... birkaç şey. Kendi paramla aldım. Sanırım.' : 'Bak, bomboş. Şimdilik.')], G);
     if (res === 'find' && spend(1)) { const ok = Math.random() < .55; await dialog([say('ufuk', ok ? 'Buldum! Nereden bulduğumu sorma.' : 'Bulamadım. Ama birinin çekmecesinde gördüm...')], G); if (ok) toast(apply({ parts: 1 }), 'ok'); busy = false; await afterAction(); return; }
   } else if (id === 'yusuf') {
-    res = await dialog([{ ...say('yusuf', 'Bak şu videoya, adam PID\'i 30 saniyede ayarlamış!'), choices: [{ label: 'Göster bakalım', eff: 'şansa bağlı', value: 'v' }, { label: 'Telefonu bırak Yusuf', value: 'n' }] }], G);
-    if (res === 'v') { await yusufReels(G); if (Math.random() < .2) { await dialog([say('yusuf', 'Gördün mü? Hintli abi haklıymış!')], G); toast('Reels taktiği işe yaradı: ' + apply({ xp: 20, morale: 5 }), 'ok'); } else toast('20 dakika reels izlendi. Hiçbir şey öğrenilmedi.', ''); }
-    if (res === 'n') await dialog([say('yusuf', 'Tamam tamam. Son bir video.')], G);
+    const R = nextReel();
+    res = await dialog([{ ...say('yusuf', R.pitch), choices: [{ label: 'Göster bakalım', eff: 'şansa bağlı', value: 'v' }, { label: 'Telefonu bırak Yusuf', value: 'n' }] }], G);
+    if (res === 'v') {
+      await yusufReels(G, R.title);
+      if (Math.random() < R.p) { await dialog([say('yusuf', R.win)], G); toast('Reels işe yaradı: ' + apply(R.eff), 'ok'); }
+      else { await dialog([say('yusuf', R.lose)], G); toast(R.loseToast || 'Reels izlendi. Hiçbir şey öğrenilmedi.', ''); }
+    }
+    if (res === 'n') await dialog([say('yusuf', ['Tamam tamam. Son bir video.', 'Peki. Ama bu algoritma beni anlıyor, sen anlamıyorsun.', 'Bırakıyorum. Bildirim gelirse bakarım ama.'][Math.floor(Math.random() * 3)])], G);
   } else if (id === 'bahakan') {
     res = await dialog([{ ...say('bahakan', 'Sanayiye mi? Arabanın bugün keyfi yerinde mi bilmiyorum ama.'), choices: [{ label: 'Anahtarı ver, sanayiye gidelim', eff: '1 mesai · %50', value: 'car' }, { label: 'Sonra', value: null }] }], G);
     if (res === 'car' && spend(1)) {
@@ -827,6 +832,26 @@ async function afterMission(r) {
 
 export function drag(game, dx) { W.pan(dx); }
 let goalsT = 0;
+// ---------- Yusuf'un reels'leri (sırayla, tekrar etmeden) ----------
+const REELS = [
+  { pitch: 'Bak şu videoya, adam PID\'i 30 saniyede ayarlamış!', title: '🔧 PID\'i 30 saniyede ayarla', p: .25, eff: { xp: 20, morale: 5 }, win: 'Gördün mü? Hintli abi haklıymış!', lose: 'Bizim drone\'da işe yaramadı. Onunki simülasyonmuş zaten.' },
+  { pitch: 'Bu adam karton kutudan VTOL yapmış, uçuyor da!', title: '📦 Karton kutudan VTOL', p: .3, eff: { parts: 1 }, win: 'Karton kanat fikri fena değilmiş. Bir parça kurtardık bile.', lose: 'Bizimki ıslandı. Adana\'da yağmur yağar mı ya?' },
+  { pitch: 'Lehim yaparken bu hileyi biliyor muydun? 10 saniye sürüyor.', title: '🔥 Lehimde tek hile', p: .35, eff: { xp: 15 }, win: 'Bak, artık lehimler parlıyor!', lose: 'Hile, "lehimi iyi yap" demekmiş. 10 saniye gitti.' },
+  { pitch: 'Kedisi drone\'u havada yakalıyor. İzle, izle!', title: '🐈 Kedi drone avcısı', p: .6, eff: { morale: 8 }, win: 'Bizim kedi de yapar bunu. Değil mi pisi?', lose: 'Bizim kedi uyuyor. Hiç ilgilenmedi.' },
+  { pitch: 'TEKNOFEST jüri sorularını sızdırmışlar, bak!', title: '⚖️ Jüri soruları SIZDI (değil)', p: .3, eff: { xp: 25 }, win: 'Üç soru gerçekten çıkmış geçen sene! Not aldım.', lose: 'Videonun sonunda "Abone olun, sorular ikinci kısımda" diyor.' },
+  { pitch: 'Adam 3D yazıcıyla pervane basmış, 20 bin devirde dönüyor!', title: '🖨️ 3D baskı pervane, 20 bin devir', p: .25, eff: { parts: 1, xp: 5 }, win: 'Ayarlarını kopyaladım. Bizim yazıcı da bastı!', lose: 'Bizimki 2 bin devirde dağıldı. Tavanda bir iz var artık.' },
+  { pitch: 'Mehmet\'in dans videosu Brezilya\'da viral olmuş!', title: '🕺 Mehmet Brezilya\'da viral', p: .7, eff: { followers: 60, morale: 4 }, win: 'Yorumların yarısı Portekizce. Hepsi "KAAN" yazmış!', lose: 'Viral olan Mehmet değil, arkada geçen kediymiş.' },
+  { pitch: 'Bu abla SKS\'ye dilekçe yazmayı anlatıyor. Hayat kurtarır.', title: '📝 Dilekçe nasıl yazılır?', p: .35, eff: { budget: 100 }, win: 'Taktiği denedim, SKS 100 lira fazla verdi!', lose: '"Saygılarımla" yerine "Sevgilerimle" yazmışım. Reddedildi.' },
+  { pitch: 'Karadenizli abi rüzgârda uçuş taktiklerini anlatıyor.', title: '🌬️ Rüzgârda uçuş, Karadeniz usulü', p: .3, eff: { xp: 20 }, win: 'Rüzgârı arkaya al diyor. Mantıklı aslında.', lose: 'Yarısını anlamadım, uşağum dedi bir de.' },
+  { pitch: 'Adam batarya ömrünü iki katına çıkarmış, tek ayarla!', title: '🔋 Batarya ömrü ×2 (?)', p: .2, eff: { xp: 15, morale: 4 }, win: 'Gerçekten çalıştı! Ufuk inanmadı.', lose: 'Tek ayar: "daha büyük batarya al". Teşekkürler abi.' },
+  { pitch: 'Bak bu yapay zekâ kanat profili tasarlıyor, Burka işsiz kalır!', title: '🤖 YZ kanat profili çizdi', p: .3, eff: { xp: 15 }, win: 'Burka bile "fena değil" dedi. Sonra yine kendi bildiğini yaptı.', lose: 'Burka baktı, "Bu uçmaz kanka" dedi. Haklıymış.' },
+  { pitch: 'Bu sefer gerçekten son video. Söz.', title: '⏳ Son video (değil)', p: .1, eff: { morale: 3 }, win: 'Gerçekten son videoydu. İnanamıyorum ben de.', lose: 'Bir tane daha açıldı kendi kendine. Algoritma bırakmıyor.', loseToast: 'Yusuf 6. "son video"da.' }
+];
+function nextReel() {
+  if (!S.flags.reelBag?.length) { const bag = REELS.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } if (bag[0] === S.flags.reelLast) bag.push(bag.shift()); S.flags.reelBag = bag; }
+  const i = S.flags.reelBag.shift(); S.flags.reelLast = i; return REELS[i];
+}
+
 // ---------- Ufuk'un gezerken yürüttükleri ----------
 const LOOT = ['lehim teli', 'multimetre', 'LiPo', 'pense', 'pervane', 'cırt cırt', 'Burka\'nın cetveli'];
 const HEIST_SPOTS = [[3, 1], [7, 3], [9, 4], [10, 3], [2, 4], [8, 6]];
