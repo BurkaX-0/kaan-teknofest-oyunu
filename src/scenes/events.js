@@ -51,16 +51,9 @@ export async function weeklyEvent(G, S, { apply, say }) {
 const LOOT = ['lehim teli', 'multimetre', 'LiPo', 'pense', 'pervane', 'cırt cırt'];
 export async function randomInterrupt(G, S, { apply, say }) {
   const D = DIFFICULTY[S.difficulty] || DIFFICULTY.normal, r = Math.random();
-  if (r < .16 * D.events && (S.parts > 0 || S.budget > 150)) {
-    const item = LOOT[Math.floor(Math.random() * LOOT.length)];
-    const caught = await ufukAlarm(G, item);
-    if (caught) { S.stats.ufukCaught++; toast('Yakalandı! Ufuk: "Kanka montumun cebine düşmüş ya." ' + apply({ morale: 6 }), 'ok'); }
-    else { S.coat.push(item); toast(`Ufuk ${item} ile kayboldu. ` + apply(S.parts > 0 ? { parts: -1 } : { budget: -120 }), 'bad'); }
-    return 'ufuk';
-  }
-  if (r < .24 * D.events) { await yusufReels(G); toast('Yusuf\'un reels molası: ' + apply({ morale: -2 }), ''); return 'yusuf'; }
-  if (r < .31 * D.events && S.budget > 300 && !S.flags.osmoBought) return mehmetOsmo(G, S, { apply, say });
-  if (r < .27) { toast(TURKHAN_POSTCARDS[Math.floor(Math.random() * TURKHAN_POSTCARDS.length)], ''); return 'turkhan'; }
+  if (r < .08 * D.events) { await yusufReels(G); toast('Yusuf\'un reels molası: ' + apply({ morale: -2 }), ''); return 'yusuf'; }
+  if (r < .15 * D.events && S.budget > 300 && !S.flags.osmoBought) return mehmetOsmo(G, S, { apply, say });
+  if (r < .2) { toast(TURKHAN_POSTCARDS[Math.floor(Math.random() * TURKHAN_POSTCARDS.length)], ''); return 'turkhan'; }
   return null;
 }
 

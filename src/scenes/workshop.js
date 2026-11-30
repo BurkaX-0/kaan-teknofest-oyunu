@@ -43,7 +43,7 @@ export function enter(game, params = {}) {
   game.audio.setMode('atolye');
   const room = params.result ? 'atolye' : (S.room || 'atolye'); S.room = room;
   if (W.room.id !== room) W.setRoom(room);
-  populate(W, S, room); restoreBox(); W.showMarkers = true; keys = {};
+  populate(W, S, room); restoreBox(); W.showMarkers = true; keys = {}; heist = null;
   hud();
   if (params.result) afterMission(params.result);
   else if (!S.flags['intro' + S.chapter] && S.chapter < CHAPTERS.length) setTimeout(() => playIntro(), 400);
@@ -55,7 +55,7 @@ async function travel(to, arriveDoor) {
   const fade = h('div', { style: 'position:fixed;inset:0;background:#16140f;opacity:0;transition:opacity .25s;pointer-events:none' }); layer('fade', fade);
   requestAnimationFrame(() => fade.style.opacity = 1);
   await new Promise(r => setTimeout(r, 260));
-  S.room = to; W.setRoom(to);
+  S.room = to; W.setRoom(to); heist = null;
   const d = W.room.doors[arriveDoor]; const st = d ? [d.stand[0] + .5 + (d.stand[0] === 0 ? .4 : 0), d.stand[1] + .5 + (d.stand[1] === 0 ? .4 : 0)] : null;
   populate(W, S, to, st); restoreBox(); W.cam.x = W.cam.tx = W.tileToWorld(...(st || W.room.start))[0];
   fade.style.opacity = 0; setTimeout(() => removeLayer('fade'), 300);
@@ -124,6 +124,7 @@ function objectives() {
     return L;
   }
   const ready = S.week > ch.weeks;
+  if (heist) L.push({ t: 'Ufuk bir şeyler yürütüyor!', sub: 'yanına git ve yakala (E ya da dokun)', ids: ['ufuk'], hot: true });
   L.push(ready ? (ch.mission === 'teknofest' ? { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: S.room === 'festival' ? 'jüri çadırı ya da pist kapısı' : 'uçuş alanı kapısından TEKNOFEST alanına git', ids: ['ucus', 'atolye', 'juri', 'pist'], hot: true } : { t: `Görev hazır: ${missionLabel(ch.mission)}`, sub: 'atölyedeki uçuş alanı kapısı', ids: ['ucus', 'atolye'], hot: true }) : { t: `${missionLabel(ch.mission)}`, sub: `${ch.weeks - S.week + 1} hafta sonra`, ids: [] });
   const avail = Object.keys(UPG).filter(k => S.drone[k] < cap() && !(UPG_FEATURE[k] && locked(UPG_FEATURE[k])));
   const costs = avail.map(k => upgCost(k, S.drone[k])), minCost = costs.length ? Math.min(...costs) : 1e9;
@@ -318,6 +319,7 @@ export function keyup(game, e) { if (!e) keys = {}; else delete keys[e.code]; }
 // yakındaki etkileşilebilir şey
 function nearest() {
   const pl = W.get('player'); if (!pl) return null; let best = null, bd = 1e9;
+  if (heist) { const u = W.get('ufuk'); if (u && Math.hypot(pl.x - u.x, pl.y - u.y) < 1.6) return { kind: 'actor', id: 'ufuk', label: 'Ufuk\'u yakala!', a: u }; }
   for (const p of W.room.props) { if (!p.station) continue; const [a, b, w, d] = p.fp; const dx = Math.max(a - pl.x, 0, pl.x - (a + w)), dy = Math.max(b - pl.y, 0, pl.y - (b + d)), dd = Math.hypot(dx, dy); if (dd < .8 && dd < bd) { bd = dd; best = { kind: 'prop', id: p.id, label: p.station.label }; } }
   for (const [id, D0] of Object.entries(W.room.doors)) { const dd = Math.hypot(pl.x - (D0.stand[0] + .5), pl.y - (D0.stand[1] + .5)); if (dd < .9 && dd < bd) { bd = dd; best = { kind: 'door', id, label: D0.label }; } }
   for (const a of W.actors) { if (a === pl) continue; const dd = Math.hypot(pl.x - a.x, pl.y - a.y); if (dd < (a.reach || 1.3) && dd < bd) { bd = dd; best = { kind: 'actor', id: a.id, label: a.name, a }; } }
@@ -456,6 +458,7 @@ async function meeting() {
   const wk = S.chapter + ':' + S.week;
   if (S.flags.meetWk === wk) return toast('Bu haftanın toplantısı yapıldı. Bir tane daha olursa herkes istifa eder.', '');
   busy = true; S.flags.meetWk = wk; G.audio.click();
+  if (heist) { const u0 = W.get('ufuk'); heist = null; if (u0) { u0.bubble = null; delete u0.special; } }
   const seats = [[4, 9], [5, 9], [7, 9], [3, 7], [3, 8], [8, 7], [8, 8], [8, 9]];
   const crew = W.actors.filter(a => a.id !== 'player' && a.kind !== 'cat' && a.kind !== 'box' && a.id !== 'kargocu');
   crew.forEach((a, i) => { const t = seats[i % seats.length]; a.wait = 99; a.anim.state = 'idle'; W.walkTo(a, t, () => { a.anim.facing = a.x < 6 ? 1 : -1; }); });
@@ -594,7 +597,7 @@ async function fadeToNewWeek(msg) {
   const fade = h('div', { style: 'position:fixed;inset:0;background:#16140f;opacity:0;transition:opacity .4s;display:grid;place-items:center;color:#f3efe6;font:700 24px Barlow Condensed;letter-spacing:.04em;pointer-events:none;text-align:center;padding:20px' }, msg);
   layer('fade', fade); requestAnimationFrame(() => fade.style.opacity = 1);
   await new Promise(r2 => setTimeout(r2, 1600));
-  S.room = 'atolye'; W.setRoom('atolye'); populate(W, S, 'atolye'); restoreBox(); W.cam.x = W.cam.tx = W.tileToWorld(...W.room.start)[0];
+  S.room = 'atolye'; W.setRoom('atolye'); populate(W, S, 'atolye'); restoreBox(); heist = null; W.cam.x = W.cam.tx = W.tileToWorld(...W.room.start)[0];
   fade.style.opacity = 0; setTimeout(() => removeLayer('fade'), 500);
   busy = false; hud(); await endWeek(true);
 }
@@ -704,6 +707,7 @@ async function talk(a) {
     if (!S.flags.metBurka) { S.flags.metBurka = true; await dialog([say('burka', `Sen ${S.name} olmalısın! Hoş geldin. Kanatla ilgili her şey bende, gövdeyle ilgili her şey de bana sorulmadan yapılıyor.`)], G); }
     res = await dialog([{ ...say('burka', ['Bu kanadı XFLR5\'te 40 kez çözdüm. 41. seferde uçacak.', 'Hücum açısını 2 derece kıs, sürüklemeden kurtul kanka.', 'Tahtadaki profil NACA değil, BURKA serisi. Patent başvurusu yakında.'][Math.floor(Math.random() * 3)]), choices: [{ label: 'Kanadı birlikte hesaplayalım', eff: 'aerodinamik yükseltme', value: 'aero' }, { label: 'Kolay gelsin', value: null }] }], G);
     if (res === 'aero') { busy = false; return station('aero'); }
+  } else if (id === 'ufuk' && heist) { busy = false; return catchUfuk();
   } else if (id === 'ufuk') {
     res = await dialog([{ ...say('ufuk', 'Hayırdır? Ben bir şey yapmadım. Daha.'), choices: [{ label: 'Cebini göster Ufuk', value: 'coat' }, { label: 'Malzeme bul bize', eff: '1 mesai', value: 'find' }, { label: 'Yok bir şey', value: null }] }], G);
     if (res === 'coat') await dialog([say('ufuk', S.coat.length ? 'Cebim mi? Sadece... birkaç şey. Kendi paramla aldım. Sanırım.' : 'Bak, bomboş. Şimdilik.')], G);
@@ -823,6 +827,40 @@ async function afterMission(r) {
 
 export function drag(game, dx) { W.pan(dx); }
 let goalsT = 0;
+// ---------- Ufuk'un gezerken yürüttükleri ----------
+const LOOT = ['lehim teli', 'multimetre', 'LiPo', 'pense', 'pervane', 'cırt cırt', 'Burka\'nın cetveli'];
+const HEIST_SPOTS = [[3, 1], [7, 3], [9, 4], [10, 3], [2, 4], [8, 6]];
+let heist = null, heistCd = 40 + Math.random() * 40;
+function heistTick(dt) {
+  if (W.room.id !== 'atolye' || blocked()) return;
+  const u = W.get('ufuk'); if (!u) { heist = null; return; }
+  if (!heist) {
+    heistCd -= dt; if (heistCd > 0) return;
+    heistCd = (55 + Math.random() * 50) / D().events;
+    if (!(S.parts > 0 || S.budget > 150) || S.chapter === 0 && S.week === 1) return;
+    const ok = HEIST_SPOTS.filter(t => W.walkable(...t)), spot = ok[Math.floor(Math.random() * ok.length)] || u.home;
+    heist = { item: LOOT[Math.floor(Math.random() * LOOT.length)], t: 0, phase: 'go' };
+    u.special = () => true; u.path = []; u.anim.state = 'idle';
+    W.walkTo(u, spot, () => { if (!heist) return; heist.phase = 'grab'; heist.t = 0; u.anim.state = 'sneak'; u.bubble = '👀'; });
+    toast('👀 Ufuk masaların etrafında şüpheli dolaşıyor. Ona yaklaşıp <b>yakala!</b>', 'warn'); goalsCard();
+    return;
+  }
+  heist.t += dt;
+  if (heist.phase === 'go' && heist.t > 12) { heist.phase = 'grab'; heist.t = 0; u.anim.state = 'sneak'; u.bubble = '👀'; }
+  if (heist.phase === 'grab' && heist.t > 7) {
+    const it = heist.item; heist = null; u.bubble = null; u.anim.state = 'walk'; delete u.special;
+    S.coat.push(it); G.audio.bad(); goalsCard();
+    toast(`Ufuk <b>${it}</b> ile sıvıştı. ` + apply(S.parts > 0 ? { parts: -1 } : { budget: -120 }), 'bad');
+    u.wait = 6; W.walkTo(u, u.home);
+  }
+}
+async function catchUfuk() {
+  const u = W.get('ufuk'), it = heist?.item; heist = null; if (u) { u.bubble = null; u.anim.state = 'idle'; delete u.special; u.path = []; u.wait = 8; }
+  S.stats.ufukCaught++; G.audio.ok(); goalsCard();
+  await dialog([say('ufuk', `Ne? Bu ${it} mi? Kanka montumun cebine düşmüş ya. Tesadüf. Yerine koyuyordum zaten.`)], G);
+  toast('Ufuk suçüstü yakalandı! ' + apply({ morale: 6 }), 'ok'); checkAch();
+}
+
 let clockT = 0;
 export function update(game, dt) {
   keyboardMove(dt); W.update(dt);
@@ -852,7 +890,7 @@ export function update(game, dt) {
     else removeLayer('near');
   }
   if ((goalsT += dt) > 1) { goalsT = 0; if (!blocked()) goalsCard(); }
-  gossipTick(dt);
+  gossipTick(dt); heistTick(dt);
   if (!blocked()) chatTick(dt, S, G);
 }
 export function draw(game, ctx) { W.draw(ctx); }

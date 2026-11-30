@@ -34,7 +34,7 @@ Kulübe yeni katılmış bir üyesin (kız ya da erkek). **KORAL**, **BARLAS** y
 - Bölüm sonlarında **sahte-3D uçuş görevlerine** çıkarsın: kapılardan geç, hedefleri tara, kargoyu bırak.
 - **Beş mekân:** KAAN atölyesi, ATÜ kampüsü (Sarıçam yerleşkesinden esinlenildi), SKS Daire Başkanlığı, Öğrenci İşleri ve final günü **TEKNOFEST alanı** (rakip çadırları, jüri çadırı, Adana dürüm arabası).
 - **Hangar:** Her geliştirme drone'un üstünde görünür; kollar, anten, VTOL kanatları, batarya paketleri...
-- **Mini oyunlar:** lehim, PID ayarı, kanat analizi (CL/CD), hücre dengeleme, vakum torbası, gece hurdalık gizlilik oyunu, uçuş öncesi kablo kontrolü, SKS denetimi, Ufuk alarmı.
+- **Mini oyunlar:** lehim, PID ayarı, kanat analizi (CL/CD), hücre dengeleme, vakum torbası, gece hurdalık gizlilik oyunu, uçuş öncesi kablo kontrolü, SKS denetimi.
 - Bölüm bölüm açılan özellikler ve 22 başarım.
 - **ODTÜ VTOL** ve **TEKNOFEST**'te jüri karşısına çıkarsın. Birinci de olabilirsin, sonuncu da.
 
@@ -55,7 +55,7 @@ Kulübe yeni katılmış bir üyesin (kız ya da erkek). **KORAL**, **BARLAS** y
 | **Görkem Kemal** | Kulüp başkanı. Sponsor arar, toplantı yapar. |
 | **Burka** | Aerodinamikçi. Kanadı hesaplar; bazen "bu kanat uçmaz kanka" der. |
 | **Mehmet Kuyucu** | Kulübün eğlence cücesi. 8 saniyelik dansı ya moral getirir ya masayı devirir. |
-| **Ufuk Çana** | Malzemeler bir şekilde onun montuna düşer. Alarm çalınca yakala! |
+| **Ufuk Çana** | Atölyede gezerken sinsice masalara yanaşır. Gözler 👀 belirince yanına git ve yakala! |
 | **Yusuf Pıtırlı** | Reels uzmanı. Gördüğü videolar bazen gerçekten işe yarar. |
 | **Bahakan** | Arabası olan adam. Araba %50 ihtimalle çalışır. |
 | **Ela** | Medya sorumlusu. Vlogları takipçi ve sponsor getirir. |
